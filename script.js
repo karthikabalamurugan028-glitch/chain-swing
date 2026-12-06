@@ -1,0 +1,2243 @@
+/**
+ * CHAIN SWING (G0421)
+ * Complete 2D HTML5 Canvas Physics Platformer
+ * Modules organized cleanly inside a single self-contained script:
+ *  1. Constants & Physics Configuration
+ *  2. SoundManager (Web Audio API synthesis)
+ *  3. Reusable Level Configurations (Levels 1 - 4)
+ *  4. Structured State Management
+ *  5. Input & Controls (Desktop Keyboard + Mobile Touch)
+ *  6. Physics Engine (Movement, Gravity, Rope Attachment, Pendulum, Release, Collisions)
+ *  7. Level Lifecycle & Score Management
+ *  8. Canvas Renderer (Environments, Obstacles, Chains, Character, Particles, Victory FX)
+ *  9. Main Game Loop & Initialization
+ */
+
+"use strict";
+
+/* ==========================================================================
+   1. CONSTANTS & PHYSICS CONFIGURATION
+   ========================================================================== */
+
+const VIRTUAL_WIDTH = 1280;
+const VIRTUAL_HEIGHT = 720;
+const DANGER_Y = 695;
+
+const PHYSICS = {
+  GRAVITY: 1350,
+  PLAYER_RADIUS: 18,
+  MOVE_SPEED: 315,
+  GROUND_ACCEL: 2450,
+  GROUND_FRICTION: 2300,
+  AIR_ACCEL: 980,
+  AIR_CONTROL_CAP: 290,
+  JUMP_VELOCITY: -595,
+  COYOTE_TIME: 0.11,
+  JUMP_BUFFER: 0.11,
+  SWING_PUMP_ACCEL: 330,
+  SWING_DAMPING: 0.1,
+  RELEASE_VX_BOOST: 16,
+  RELEASE_VY_POP: -65,
+  REGRAB_COOLDOWN: 0.24,
+  MAX_SUBSTEP_DT: 1 / 120
+};
+
+const STORAGE_KEY = "chain_swing_g0421_save_v1";
+
+/* ==========================================================================
+   2. SOUND MANAGER (Synthesized Web Audio API - Zero External Dependencies)
+   ========================================================================== */
+
+const SoundManager = {
+  ctx: null,
+  enabled: true,
+  lastSwingWhooshTime: 0,
+
+  initContext() {
+    if (!this.enabled) return null;
+    try {
+      if (!this.ctx) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) {
+          this.ctx = new AudioCtx();
+        }
+      }
+      if (this.ctx && this.ctx.state === "suspended") {
+        this.ctx.resume().catch(() => {});
+      }
+      return this.ctx;
+    } catch {
+      return null;
+    }
+  },
+
+  setEnabled(value) {
+    this.enabled = Boolean(value);
+    if (this.enabled) {
+      this.initContext();
+      this.playClick();
+    }
+  },
+
+  playTone({ freq = 440, endFreq = null, duration = 0.12, type = "sine", volume = 0.16, delay = 0 }) {
+    if (!this.enabled) return;
+    const ctx = this.initContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (endFreq !== null) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+    }
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(volume, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  },
+
+  playClick() {
+    this.playTone({ freq: 520, endFreq: 760, duration: 0.06, type: "triangle", volume: 0.11 });
+  },
+
+  playJump() {
+    this.playTone({ freq: 240, endFreq: 520, duration: 0.14, type: "sine", volume: 0.16 });
+  },
+
+  playAttach() {
+    this.playTone({ freq: 640, endFreq: 960, duration: 0.08, type: "triangle", volume: 0.16 });
+    this.playTone({ freq: 1120, endFreq: 880, duration: 0.07, type: "square", volume: 0.07, delay: 0.02 });
+  },
+
+  playRelease() {
+    this.playTone({ freq: 440, endFreq: 260, duration: 0.11, type: "sine", volume: 0.13 });
+  },
+
+  playSwingWhoosh(speedRatio) {
+    if (!this.enabled) return;
+    const nowMs = performance.now();
+    if (nowMs - this.lastSwingWhooshTime < 340) return;
+    this.lastSwingWhooshTime = nowMs;
+    const base = 180 + Math.min(1, speedRatio) * 140;
+    this.playTone({ freq: base, endFreq: base * 1.35, duration: 0.14, type: "sine", volume: 0.05 });
+  },
+
+  playLand() {
+    this.playTone({ freq: 155, endFreq: 75, duration: 0.1, type: "triangle", volume: 0.15 });
+  },
+
+  playHit() {
+    this.playTone({ freq: 210, endFreq: 65, duration: 0.25, type: "sawtooth", volume: 0.18 });
+  },
+
+  playLevelComplete() {
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((n, idx) => {
+      this.playTone({
+        freq: n,
+        endFreq: n * 1.02,
+        duration: 0.18,
+        type: "triangle",
+        volume: 0.15,
+        delay: idx * 0.09
+      });
+    });
+  },
+
+  playVictory() {
+    const notes = [523.25, 659.25, 783.99, 1046.5, 987.77, 1046.5, 1318.5];
+    notes.forEach((n, idx) => {
+      this.playTone({
+        freq: n,
+        duration: idx === notes.length - 1 ? 0.42 : 0.15,
+        type: "triangle",
+        volume: 0.16,
+        delay: idx * 0.1
+      });
+    });
+  }
+};
+
+/* ==========================================================================
+   3. REUSABLE LEVEL CONFIGURATIONS (FOUR DISTINCT LEVELS)
+   ========================================================================== */
+
+const LEVEL_CONFIGS = [
+  {
+    id: 1,
+    name: "Swing Training",
+    subtitle: "Learn to attach, build momentum, and transfer across two linked swings.",
+    difficulty: "Very Easy",
+    worldWidth: 1280,
+    timeLimit: null,
+    parTime: 35,
+    theme: {
+      skyTop: "#38bdf8",
+      skyBottom: "#bae6fd",
+      sunColor: "#fde047",
+      mountainFar: "#7dd3fc",
+      mountainNear: "#4ade80",
+      cliffColor: "#78553a",
+      grassColor: "#22c55e",
+      chasmTop: "rgba(14, 165, 233, 0.35)",
+      chasmBottom: "#0369a1",
+      hazardLabel: "WATER",
+      cloudColor: "rgba(255, 255, 255, 0.9)",
+      treeColor: "#15803d"
+    },
+    spawn: { x: 140, y: 452 },
+    goal: { x: 1110, y: 470, label: "FINISH" },
+    platforms: [
+      { id: "l1_start", x: 40, y: 470, w: 280, h: 250, type: "solid" },
+      { id: "l1_end", x: 960, y: 470, w: 280, h: 250, type: "goal" }
+    ],
+    swings: [
+      { id: "l1_s1", x: 485, y: 150, length: 220, grabRadius: 160 },
+      { id: "l1_s2", x: 795, y: 150, length: 220, grabRadius: 160 }
+    ],
+    obstacles: [],
+    barriers: [],
+    windZones: []
+  },
+  {
+    id: 2,
+    name: "Moving Blockers",
+    subtitle: "Cross a sunset canyon with three linked swings and moving horizontal blockers.",
+    difficulty: "Easy to Medium",
+    worldWidth: 1850,
+    timeLimit: null,
+    parTime: 40,
+    theme: {
+      skyTop: "#7c2d12",
+      skyBottom: "#fb923c",
+      sunColor: "#fed7aa",
+      mountainFar: "#c2410c",
+      mountainNear: "#9a3412",
+      cliffColor: "#7c2d12",
+      grassColor: "#f59e0b",
+      chasmTop: "rgba(249, 115, 22, 0.38)",
+      chasmBottom: "#451a03",
+      hazardLabel: "CANYON ABYSS",
+      cloudColor: "rgba(255, 237, 213, 0.55)",
+      treeColor: "#b45309"
+    },
+    spawn: { x: 130, y: 457 },
+    goal: { x: 1660, y: 475, label: "CANYON EXIT" },
+    platforms: [
+      { id: "l2_start", x: 40, y: 475, w: 250, h: 245, type: "solid" },
+      { id: "l2_end", x: 1510, y: 475, w: 300, h: 245, type: "goal" }
+    ],
+    swings: [
+      { id: "l2_s1", x: 460, y: 145, length: 220, grabRadius: 152 },
+      { id: "l2_s2", x: 840, y: 135, length: 225, grabRadius: 152 },
+      { id: "l2_s3", x: 1220, y: 145, length: 220, grabRadius: 152 }
+    ],
+    obstacles: [
+      { id: "l2_o1", baseX: 650, baseY: 315, w: 66, h: 32, moveAxis: "x", amplitude: 85, speed: 1.9, phase: 0 },
+      { id: "l2_o2", baseX: 1030, baseY: 285, w: 70, h: 34, moveAxis: "x", amplitude: 95, speed: 2.2, phase: 1.6 },
+      { id: "l2_o3", baseX: 1390, baseY: 350, w: 64, h: 32, moveAxis: "x", amplitude: 70, speed: 2.0, phase: 0.9 }
+    ],
+    barriers: [],
+    windZones: []
+  },
+  {
+    id: 3,
+    name: "Wind & Momentum",
+    subtitle: "Ride alpine tailwinds, fight headwinds, and land on elevated floating platforms.",
+    difficulty: "Medium",
+    worldWidth: 2380,
+    timeLimit: null,
+    parTime: 48,
+    theme: {
+      skyTop: "#1e1b4b",
+      skyBottom: "#38bdf8",
+      sunColor: "#e0f2fe",
+      mountainFar: "#3b82f6",
+      mountainNear: "#1e3a8a",
+      cliffColor: "#475569",
+      grassColor: "#e2e8f0",
+      chasmTop: "rgba(56, 189, 248, 0.35)",
+      chasmBottom: "#0f172a",
+      hazardLabel: "ICY GORGE",
+      cloudColor: "rgba(224, 242, 254, 0.72)",
+      treeColor: "#0f766e"
+    },
+    spawn: { x: 130, y: 482 },
+    goal: { x: 2225, y: 375, label: "SUMMIT" },
+    platforms: [
+      { id: "l3_start", x: 40, y: 500, w: 230, h: 220, type: "solid" },
+      { id: "l3_float1", x: 680, y: 390, w: 185, h: 32, type: "floating" },
+      { id: "l3_float2", baseX: 1610, baseY: 435, w: 185, h: 30, type: "moving", moveAxis: "x", amplitude: 70, speed: 1.45, phase: 0 },
+      { id: "l3_end", x: 2110, y: 375, w: 230, h: 345, type: "goal" }
+    ],
+    swings: [
+      { id: "l3_s1", x: 430, y: 150, length: 225, grabRadius: 152 },
+      { id: "l3_s2", x: 1030, y: 120, length: 220, grabRadius: 152 },
+      { id: "l3_s3", x: 1400, y: 130, length: 225, grabRadius: 152 },
+      { id: "l3_s4", x: 1920, y: 120, length: 220, grabRadius: 152 }
+    ],
+    obstacles: [],
+    barriers: [],
+    windZones: [
+      { id: "l3_w1", x: 860, y: 80, w: 420, h: 520, windX: 280, windY: -85, label: "TAILWIND" },
+      { id: "l3_w2", x: 1380, y: 80, w: 360, h: 520, windX: -145, windY: 0, label: "HEADWIND" }
+    ]
+  },
+  {
+    id: 4,
+    name: "The Ultimate Chain Swing",
+    subtitle: "Master five connected swings, timed laser barriers, blockers, and storm winds.",
+    difficulty: "Medium to Challenging",
+    worldWidth: 2920,
+    timeLimit: null,
+    parTime: 58,
+    theme: {
+      skyTop: "#1a0b2e",
+      skyBottom: "#9d174d",
+      sunColor: "#fda4af",
+      mountainFar: "#4c1d95",
+      mountainNear: "#311042",
+      cliffColor: "#332940",
+      grassColor: "#c084fc",
+      chasmTop: "rgba(244, 63, 94, 0.4)",
+      chasmBottom: "#18041c",
+      hazardLabel: "STORM CHASM",
+      cloudColor: "rgba(244, 114, 182, 0.35)",
+      treeColor: "#6d28d9"
+    },
+    spawn: { x: 125, y: 472 },
+    goal: { x: 2720, y: 430, label: "CITADEL" },
+    platforms: [
+      { id: "l4_start", x: 40, y: 490, w: 220, h: 230, type: "solid" },
+      { id: "l4_float1", baseX: 1090, baseY: 435, w: 165, h: 30, type: "moving", moveAxis: "y", amplitude: 45, speed: 1.5, phase: 0 },
+      { id: "l4_end", x: 2545, y: 430, w: 325, h: 290, type: "goal" }
+    ],
+    swings: [
+      { id: "l4_s1", x: 415, y: 140, length: 220, grabRadius: 152 },
+      { id: "l4_s2", x: 775, y: 125, length: 220, grabRadius: 152 },
+      { id: "l4_s3", x: 1430, y: 130, length: 225, grabRadius: 152 },
+      { id: "l4_s4", x: 1820, y: 120, length: 225, grabRadius: 152 },
+      { id: "l4_s5", x: 2245, y: 105, length: 255, grabRadius: 160 }
+    ],
+    obstacles: [
+      { id: "l4_o1", baseX: 595, baseY: 310, w: 64, h: 34, moveAxis: "x", amplitude: 80, speed: 2.15, phase: 0.3 },
+      { id: "l4_o2", baseX: 1625, baseY: 280, w: 66, h: 34, moveAxis: "y", amplitude: 90, speed: 2.2, phase: 1.0 }
+    ],
+    barriers: [
+      { id: "l4_b1", x: 965, y: 175, w: 24, h: 255, cycleDuration: 3.6, activeRatio: 0.38, phase: 0.2 },
+      { id: "l4_b2", x: 2015, y: 170, w: 24, h: 250, cycleDuration: 3.5, activeRatio: 0.38, phase: 1.5 }
+    ],
+    windZones: [
+      { id: "l4_w1", x: 1280, y: 80, w: 460, h: 520, windX: 270, windY: -70, label: "GALE BOOST" },
+      { id: "l4_w2", x: 2060, y: 80, w: 380, h: 520, windX: -140, windY: 0, label: "HEADWIND" }
+    ]
+  }
+];
+
+/* ==========================================================================
+   4. STRUCTURED STATE MANAGEMENT
+   ========================================================================== */
+
+const gameState = {
+  status: "menu", // 'menu' | 'levels' | 'howto' | 'playing' | 'paused' | 'levelComplete' | 'gameover' | 'victory'
+  currentLevelIndex: 0,
+  unlockedLevel: 1,
+  completedLevels: {},
+  bestScores: {},
+  totalScore: 0,
+  levelScore: 0,
+  timer: 0,
+  worldTime: 0,
+  cameraX: 0,
+  soundEnabled: true,
+  isTouchDevice: false,
+
+  player: {
+    x: 140,
+    y: 452,
+    vx: 0,
+    vy: 0,
+    radius: PHYSICS.PLAYER_RADIUS,
+    facing: 1,
+    grounded: false,
+    onPlatform: null,
+    coyoteTimer: 0,
+    jumpBufferTimer: 0,
+    attachedSwing: null,
+    ropeLength: 200,
+    lastSwingId: null,
+    visitedSwings: new Set(),
+    visitedPlatforms: new Set(),
+    dodgedObstacles: new Set(),
+    swingCount: 0,
+    animPhase: 0,
+    landSquash: 0,
+    blinkTimer: 2.5
+  },
+
+  swings: [],
+  platforms: [],
+  obstacles: [],
+  barriers: [],
+  windZones: [],
+  particles: [],
+  popups: [],
+  windStreaks: [],
+  confetti: []
+};
+
+const inputState = {
+  left: false,
+  right: false,
+  jumpPressed: false,
+  grabPressed: false
+};
+
+/* ==========================================================================
+   5. DOM REFERENCES & UI MANAGEMENT
+   ========================================================================== */
+
+const dom = {};
+
+function cacheDomElements() {
+  dom.canvas = document.getElementById("gameCanvas");
+  dom.ctx = dom.canvas.getContext("2d");
+
+  dom.hud = document.getElementById("hud");
+  dom.hudLevel = document.getElementById("hud-level");
+  dom.hudScore = document.getElementById("hud-score");
+  dom.hudTimer = document.getElementById("hud-timer");
+  dom.hudLevelName = document.getElementById("hud-level-name");
+  dom.hudProgressPct = document.getElementById("hud-progress-pct");
+  dom.hudProgressFill = document.getElementById("hud-progress-fill");
+  dom.hudSwingStatus = document.getElementById("hud-swing-status");
+
+  dom.btnHudSound = document.getElementById("btn-hud-sound");
+  dom.btnHudRestart = document.getElementById("btn-hud-restart");
+  dom.btnHudPause = document.getElementById("btn-hud-pause");
+
+  dom.contextHint = document.getElementById("context-hint");
+  dom.feedbackBanner = document.getElementById("feedback-banner");
+
+  dom.screens = {
+    menu: document.getElementById("screen-menu"),
+    levels: document.getElementById("screen-levels"),
+    howto: document.getElementById("screen-howto"),
+    pause: document.getElementById("screen-pause"),
+    levelComplete: document.getElementById("screen-complete"),
+    gameover: document.getElementById("screen-gameover"),
+    victory: document.getElementById("screen-victory")
+  };
+
+  dom.levelGrid = document.getElementById("level-grid");
+  dom.pauseLevelLabel = document.getElementById("pause-level-label");
+  dom.completeTitle = document.getElementById("complete-title");
+  dom.completeScore = document.getElementById("complete-score");
+  dom.completeTime = document.getElementById("complete-time");
+  dom.completeTotal = document.getElementById("complete-total");
+  dom.gameoverReason = document.getElementById("gameover-reason");
+  dom.victoryScore = document.getElementById("victory-score");
+  dom.victoryTime = document.getElementById("victory-time");
+
+  dom.btnPlay = document.getElementById("btn-play");
+  dom.btnLevels = document.getElementById("btn-levels");
+  dom.btnHowto = document.getElementById("btn-howto");
+  dom.btnMenuSound = document.getElementById("btn-menu-sound");
+  dom.btnLevelsBack = document.getElementById("btn-levels-back");
+  dom.btnHowtoBack = document.getElementById("btn-howto-back");
+  dom.btnResume = document.getElementById("btn-resume");
+  dom.btnPauseRestart = document.getElementById("btn-pause-restart");
+  dom.btnPauseMenu = document.getElementById("btn-pause-menu");
+  dom.btnNextLevel = document.getElementById("btn-next-level");
+  dom.btnCompleteReplay = document.getElementById("btn-complete-replay");
+  dom.btnCompleteMenu = document.getElementById("btn-complete-menu");
+  dom.btnRetry = document.getElementById("btn-retry");
+  dom.btnGameoverMenu = document.getElementById("btn-gameover-menu");
+  dom.btnPlayAgain = document.getElementById("btn-play-again");
+  dom.btnVictoryLevels = document.getElementById("btn-victory-levels");
+  dom.btnVictoryMenu = document.getElementById("btn-victory-menu");
+
+  dom.mobileControls = document.getElementById("mobile-controls");
+  dom.touchLeft = document.getElementById("touch-left");
+  dom.touchRight = document.getElementById("touch-right");
+  dom.touchJump = document.getElementById("touch-jump");
+  dom.touchGrab = document.getElementById("touch-grab");
+  dom.touchPause = document.getElementById("touch-pause");
+}
+
+function loadSavedProgress() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    if (typeof data.unlockedLevel === "number") {
+      gameState.unlockedLevel = Math.max(1, Math.min(4, data.unlockedLevel));
+    }
+    if (data.completedLevels && typeof data.completedLevels === "object") {
+      gameState.completedLevels = data.completedLevels;
+    }
+    if (data.bestScores && typeof data.bestScores === "object") {
+      gameState.bestScores = data.bestScores;
+    }
+    if (typeof data.soundEnabled === "boolean") {
+      gameState.soundEnabled = data.soundEnabled;
+      SoundManager.enabled = data.soundEnabled;
+    }
+  } catch {
+    // Ignore storage errors gracefully
+  }
+}
+
+function saveProgress() {
+  try {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        unlockedLevel: gameState.unlockedLevel,
+        completedLevels: gameState.completedLevels,
+        bestScores: gameState.bestScores,
+        soundEnabled: gameState.soundEnabled
+      })
+    );
+  } catch {
+    // Ignore storage errors gracefully
+  }
+}
+
+function setScreen(status) {
+  gameState.status = status;
+
+  Object.entries(dom.screens).forEach(([key, el]) => {
+    if (el) {
+      el.classList.toggle("active", key === status);
+    }
+  });
+
+  const inGameplayView =
+    status === "playing" ||
+    status === "paused" ||
+    status === "levelComplete" ||
+    status === "gameover" ||
+    status === "victory";
+
+  dom.hud.classList.toggle("hidden", !inGameplayView);
+  dom.contextHint.classList.toggle("hidden", status !== "playing");
+  updateMobileControlsVisibility();
+}
+
+function updateMobileControlsVisibility() {
+  const showControls =
+    gameState.status === "playing" &&
+    (gameState.isTouchDevice || window.innerWidth <= 920);
+  dom.mobileControls.classList.toggle("hidden", !showControls);
+}
+
+function updateSoundButtons() {
+  const on = gameState.soundEnabled;
+  dom.btnMenuSound.textContent = on ? "🔊 Sound: ON" : "🔇 Sound: OFF";
+  dom.btnHudSound.textContent = on ? "🔊" : "🔇";
+}
+
+let feedbackTimerId = null;
+function showFeedbackBanner(text, type = "good") {
+  dom.feedbackBanner.textContent = text;
+  dom.feedbackBanner.className = `feedback-banner ${type}`;
+  clearTimeout(feedbackTimerId);
+  feedbackTimerId = setTimeout(() => {
+    dom.feedbackBanner.classList.add("hidden");
+  }, 1800);
+}
+
+function renderLevelSelection() {
+  dom.levelGrid.innerHTML = "";
+  LEVEL_CONFIGS.forEach((cfg, idx) => {
+    const unlocked = cfg.id <= gameState.unlockedLevel;
+    const completed = Boolean(gameState.completedLevels[cfg.id]);
+    const best = gameState.bestScores[cfg.id] || 0;
+
+    const card = document.createElement("div");
+    card.className = `level-card ${unlocked ? "unlocked" : "locked"}`;
+
+    const statusClass = completed ? "done" : unlocked ? "open" : "locked";
+    const statusText = completed ? "✓ Completed" : unlocked ? "Unlocked" : "🔒 Locked";
+
+    card.innerHTML = `
+      <div class="level-card-top">
+        <span class="level-num">LEVEL ${cfg.id} • ${cfg.difficulty.toUpperCase()}</span>
+        <span class="level-status ${statusClass}">${statusText}</span>
+      </div>
+      <h3>${cfg.name}</h3>
+      <p>${cfg.subtitle}</p>
+      <div class="level-meta">
+        <span>${best > 0 ? `Best: ${best} pts` : "Not scored yet"}</span>
+        <button class="btn btn-small ${unlocked ? "btn-primary" : "btn-outline"}" type="button" ${
+      unlocked ? "" : "disabled"
+    }>${unlocked ? "Play" : "Locked"}</button>
+      </div>
+    `;
+
+    const playBtn = card.querySelector("button");
+    if (unlocked) {
+      playBtn.addEventListener("click", () => {
+        SoundManager.playClick();
+        startLevel(idx, idx === 0);
+      });
+    }
+    dom.levelGrid.appendChild(card);
+  });
+}
+
+/* ==========================================================================
+   6. LEVEL INITIALIZATION & SCORE MANAGEMENT
+   ========================================================================== */
+
+function getCurrentConfig() {
+  return LEVEL_CONFIGS[gameState.currentLevelIndex];
+}
+
+function loadLevel(levelIndex) {
+  gameState.currentLevelIndex = levelIndex;
+  const cfg = getCurrentConfig();
+
+  gameState.levelScore = 0;
+  gameState.timer = 0;
+  gameState.worldTime = 0;
+  gameState.cameraX = 0;
+  gameState.particles = [];
+  gameState.popups = [];
+  gameState.confetti = [];
+
+  // Initialize platforms
+  gameState.platforms = cfg.platforms.map((p) => ({
+    ...p,
+    x: p.baseX !== undefined ? p.baseX : p.x,
+    y: p.baseY !== undefined ? p.baseY : p.y,
+    prevX: p.baseX !== undefined ? p.baseX : p.x,
+    prevY: p.baseY !== undefined ? p.baseY : p.y,
+    dx: 0,
+    dy: 0
+  }));
+
+  // Initialize swings
+  gameState.swings = cfg.swings.map((s, idx) => ({
+    ...s,
+    index: idx,
+    idleAngle: Math.sin(idx * 1.4) * 0.14,
+    idleAngVel: 0,
+    cooldown: 0
+  }));
+
+  // Initialize moving obstacles
+  gameState.obstacles = cfg.obstacles.map((o) => ({
+    ...o,
+    x: o.baseX,
+    y: o.baseY
+  }));
+
+  // Initialize timed barriers
+  gameState.barriers = cfg.barriers.map((b) => ({
+    ...b,
+    state: "open" // 'open' | 'warning' | 'active'
+  }));
+
+  // Initialize wind zones and ambient wind streaks
+  gameState.windZones = cfg.windZones.map((w) => ({ ...w }));
+  gameState.windStreaks = [];
+  cfg.windZones.forEach((wz) => {
+    for (let i = 0; i < 18; i++) {
+      gameState.windStreaks.push({
+        zoneId: wz.id,
+        x: wz.x + Math.random() * wz.w,
+        y: wz.y + Math.random() * wz.h,
+        len: 28 + Math.random() * 40,
+        speedScale: 0.75 + Math.random() * 0.55
+      });
+    }
+  });
+
+  // Reset player
+  const p = gameState.player;
+  p.x = cfg.spawn.x;
+  p.y = cfg.spawn.y;
+  p.vx = 0;
+  p.vy = 0;
+  p.facing = 1;
+  p.grounded = false;
+  p.onPlatform = null;
+  p.coyoteTimer = 0;
+  p.jumpBufferTimer = 0;
+  p.attachedSwing = null;
+  p.ropeLength = 200;
+  p.lastSwingId = null;
+  p.visitedSwings = new Set();
+  p.visitedPlatforms = new Set([cfg.platforms[0].id]);
+  p.dodgedObstacles = new Set();
+  p.swingCount = 0;
+  p.animPhase = 0;
+  p.landSquash = 0;
+
+  // Reset transient inputs
+  inputState.jumpPressed = false;
+  inputState.grabPressed = false;
+
+  updateHUD();
+}
+
+function startLevel(levelIndex, resetTotalScore = false) {
+  if (resetTotalScore) {
+    gameState.totalScore = 0;
+  }
+  loadLevel(levelIndex);
+  setScreen("playing");
+  const cfg = getCurrentConfig();
+  showFeedbackBanner(`Level ${cfg.id}: ${cfg.name}`, "good");
+}
+
+function restartCurrentLevel() {
+  SoundManager.playClick();
+  loadLevel(gameState.currentLevelIndex);
+  setScreen("playing");
+  showFeedbackBanner("Level Restarted", "good");
+}
+
+function awardScore(points, label = "", worldX = null, worldY = null) {
+  if (points <= 0) return;
+  gameState.levelScore += points;
+  gameState.totalScore += points;
+  if (worldX !== null && worldY !== null && label) {
+    gameState.popups.push({
+      x: worldX,
+      y: worldY - 26,
+      text: `+${points} ${label}`,
+      life: 1.05,
+      maxLife: 1.05
+    });
+  }
+}
+
+function spawnParticles(x, y, color, count = 10, speed = 150) {
+  for (let i = 0; i < count; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const spd = (0.35 + Math.random() * 0.75) * speed;
+    gameState.particles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * spd,
+      vy: Math.sin(angle) * spd - 40,
+      size: 3 + Math.random() * 4,
+      color,
+      life: 0.45 + Math.random() * 0.35,
+      maxLife: 0.8
+    });
+  }
+}
+
+/* ==========================================================================
+   7. KEYBOARD & MOBILE TOUCH CONTROLS
+   ========================================================================== */
+
+function setupKeyboardControls() {
+  window.addEventListener("keydown", (e) => {
+    const code = e.code;
+
+    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(code)) {
+      if (gameState.status === "playing" || gameState.status === "paused") {
+        e.preventDefault();
+      }
+    }
+
+    if (code === "ArrowLeft" || code === "KeyA") {
+      inputState.left = true;
+    }
+    if (code === "ArrowRight" || code === "KeyD") {
+      inputState.right = true;
+    }
+
+    if (!e.repeat) {
+      if (code === "Space") {
+        if (gameState.status === "playing") {
+          inputState.jumpPressed = true;
+        }
+      } else if (code === "KeyE") {
+        if (gameState.status === "playing") {
+          inputState.grabPressed = true;
+        }
+      } else if (code === "KeyP") {
+        if (gameState.status === "playing") {
+          pauseGame();
+        } else if (gameState.status === "paused") {
+          resumeGame();
+        }
+      } else if (code === "KeyR") {
+        if (gameState.status === "playing" || gameState.status === "paused" || gameState.status === "gameover") {
+          restartCurrentLevel();
+        }
+      }
+    }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    const code = e.code;
+    if (code === "ArrowLeft" || code === "KeyA") {
+      inputState.left = false;
+    }
+    if (code === "ArrowRight" || code === "KeyD") {
+      inputState.right = false;
+    }
+  });
+
+  window.addEventListener("blur", () => {
+    inputState.left = false;
+    inputState.right = false;
+  });
+}
+
+function bindHoldButton(btn, onChange) {
+  const press = (e) => {
+    e.preventDefault();
+    gameState.isTouchDevice = true;
+    btn.classList.add("pressed");
+    onChange(true);
+  };
+  const release = (e) => {
+    e.preventDefault();
+    btn.classList.remove("pressed");
+    onChange(false);
+  };
+
+  btn.addEventListener("pointerdown", press);
+  btn.addEventListener("pointerup", release);
+  btn.addEventListener("pointercancel", release);
+  btn.addEventListener("pointerleave", release);
+}
+
+function setupMobileControls() {
+  if ("ontouchstart" in window || navigator.maxTouchPoints > 0) {
+    gameState.isTouchDevice = true;
+  }
+
+  bindHoldButton(dom.touchLeft, (active) => {
+    inputState.left = active;
+  });
+  bindHoldButton(dom.touchRight, (active) => {
+    inputState.right = active;
+  });
+
+  dom.touchJump.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    gameState.isTouchDevice = true;
+    dom.touchJump.classList.add("pressed");
+    if (gameState.status === "playing") {
+      inputState.jumpPressed = true;
+    }
+  });
+  dom.touchJump.addEventListener("pointerup", () => dom.touchJump.classList.remove("pressed"));
+  dom.touchJump.addEventListener("pointercancel", () => dom.touchJump.classList.remove("pressed"));
+
+  dom.touchGrab.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    gameState.isTouchDevice = true;
+    dom.touchGrab.classList.add("pressed");
+    if (gameState.status === "playing") {
+      inputState.grabPressed = true;
+    }
+  });
+  dom.touchGrab.addEventListener("pointerup", () => dom.touchGrab.classList.remove("pressed"));
+  dom.touchGrab.addEventListener("pointercancel", () => dom.touchGrab.classList.remove("pressed"));
+
+  dom.touchPause.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    if (gameState.status === "playing") pauseGame();
+    else if (gameState.status === "paused") resumeGame();
+  });
+
+  window.addEventListener("resize", updateMobileControlsVisibility);
+}
+
+function setupMenuButtons() {
+  const toggleSound = () => {
+    gameState.soundEnabled = !gameState.soundEnabled;
+    SoundManager.setEnabled(gameState.soundEnabled);
+    updateSoundButtons();
+    saveProgress();
+  };
+
+  dom.btnPlay.addEventListener("click", () => {
+    SoundManager.playClick();
+    startLevel(0, true);
+  });
+
+  dom.btnLevels.addEventListener("click", () => {
+    SoundManager.playClick();
+    renderLevelSelection();
+    setScreen("levels");
+  });
+
+  dom.btnHowto.addEventListener("click", () => {
+    SoundManager.playClick();
+    setScreen("howto");
+  });
+
+  dom.btnMenuSound.addEventListener("click", toggleSound);
+  dom.btnHudSound.addEventListener("click", toggleSound);
+
+  dom.btnLevelsBack.addEventListener("click", () => {
+    SoundManager.playClick();
+    setScreen("menu");
+  });
+
+  dom.btnHowtoBack.addEventListener("click", () => {
+    SoundManager.playClick();
+    setScreen("menu");
+  });
+
+  dom.btnHudPause.addEventListener("click", () => {
+    if (gameState.status === "playing") pauseGame();
+  });
+  dom.btnHudRestart.addEventListener("click", restartCurrentLevel);
+
+  dom.btnResume.addEventListener("click", resumeGame);
+  dom.btnPauseRestart.addEventListener("click", restartCurrentLevel);
+  dom.btnPauseMenu.addEventListener("click", () => {
+    SoundManager.playClick();
+    setScreen("menu");
+  });
+
+  dom.btnNextLevel.addEventListener("click", () => {
+    SoundManager.playClick();
+    const nextIdx = gameState.currentLevelIndex + 1;
+    if (nextIdx < LEVEL_CONFIGS.length) {
+      startLevel(nextIdx, false);
+    }
+  });
+  dom.btnCompleteReplay.addEventListener("click", restartCurrentLevel);
+  dom.btnCompleteMenu.addEventListener("click", () => {
+    SoundManager.playClick();
+    setScreen("menu");
+  });
+
+  dom.btnRetry.addEventListener("click", restartCurrentLevel);
+  dom.btnGameoverMenu.addEventListener("click", () => {
+    SoundManager.playClick();
+    setScreen("menu");
+  });
+
+  dom.btnPlayAgain.addEventListener("click", () => {
+    SoundManager.playClick();
+    startLevel(0, true);
+  });
+  dom.btnVictoryLevels.addEventListener("click", () => {
+    SoundManager.playClick();
+    renderLevelSelection();
+    setScreen("levels");
+  });
+  dom.btnVictoryMenu.addEventListener("click", () => {
+    SoundManager.playClick();
+    setScreen("menu");
+  });
+}
+
+function pauseGame() {
+  if (gameState.status !== "playing") return;
+  SoundManager.playClick();
+  const cfg = getCurrentConfig();
+  dom.pauseLevelLabel.textContent = `Level ${cfg.id}: ${cfg.name}`;
+  setScreen("paused");
+}
+
+function resumeGame() {
+  if (gameState.status !== "paused") return;
+  SoundManager.playClick();
+  setScreen("playing");
+}
+
+/* ==========================================================================
+   8. PHYSICS ENGINE (MOVEMENT, ROPE ATTACHMENT, PENDULUM, COLLISIONS)
+   ========================================================================== */
+
+function getSwingTip(swing) {
+  return {
+    x: swing.x + Math.sin(swing.idleAngle) * swing.length,
+    y: swing.y + Math.cos(swing.idleAngle) * swing.length
+  };
+}
+
+function distToSegment(px, py, x1, y1, x2, y2) {
+  const vx = x2 - x1;
+  const vy = y2 - y1;
+  const lenSq = vx * vx + vy * vy;
+  if (lenSq < 0.0001) return Math.hypot(px - x1, py - y1);
+  const t = Math.max(0, Math.min(1, ((px - x1) * vx + (py - y1) * vy) / lenSq));
+  return Math.hypot(px - (x1 + t * vx), py - (y1 + t * vy));
+}
+
+function findNearestSwingAnchor() {
+  const p = gameState.player;
+  if (p.attachedSwing) return null;
+
+  let best = null;
+  let bestScore = Infinity;
+
+  for (const swing of gameState.swings) {
+    if (swing.cooldown > 0) continue;
+
+    const tip = getSwingTip(swing);
+    const distToTip = Math.hypot(p.x - tip.x, p.y - tip.y);
+    const distToChain = distToSegment(p.x, p.y, swing.x, swing.y, tip.x, tip.y);
+    const distToAnchor = Math.hypot(p.x - swing.x, p.y - swing.y);
+
+    // Allow grabbing near the glowing handle, anywhere along the chain, or along the lower swing arc
+    const onLowerArc =
+      p.y > swing.y + 20 &&
+      Math.abs(distToAnchor - swing.length) <= 90 &&
+      Math.abs(p.x - swing.x) <= swing.length * 0.96;
+
+    if (distToTip <= swing.grabRadius || distToChain <= swing.grabRadius * 0.72 || onLowerArc) {
+      const rank = Math.min(distToTip, distToChain, Math.abs(distToAnchor - swing.length));
+      if (rank < bestScore) {
+        bestScore = rank;
+        best = swing;
+      }
+    }
+  }
+  return best;
+}
+
+function attachToSwing(swing) {
+  const p = gameState.player;
+  p.attachedSwing = swing;
+  p.grounded = false;
+  p.onPlatform = null;
+
+  const dist = Math.hypot(p.x - swing.x, p.y - swing.y);
+  p.ropeLength = Math.max(95, Math.min(swing.length + 18, dist > 70 ? dist : swing.length));
+  // Smoothly normalize toward ideal rope length if grabbed very close/far
+  p.targetRopeLength = swing.length;
+
+  // Give a slight initial forward catch feel if almost stationary
+  if (Math.hypot(p.vx, p.vy) < 90) {
+    const dir = inputState.left ? -1 : 1;
+    p.vx += dir * 130;
+  }
+
+  SoundManager.playAttach();
+  spawnParticles(p.x, p.y, "#ffd166", 12, 160);
+
+  if (!p.visitedSwings.has(swing.id)) {
+    p.visitedSwings.add(swing.id);
+    if (p.lastSwingId && p.lastSwingId !== swing.id) {
+      awardScore(150, "Swing Transfer!", swing.x, swing.y + 80);
+      showFeedbackBanner("Smooth Transfer! +150", "good");
+    } else {
+      awardScore(75, "Attached!", swing.x, swing.y + 80);
+    }
+  }
+  p.lastSwingId = swing.id;
+}
+
+function releaseFromSwing() {
+  const p = gameState.player;
+  const swing = p.attachedSwing;
+  if (!swing) return;
+
+  // Transfer current angular velocity back to idle rope
+  const dx = p.x - swing.x;
+  const dy = p.y - swing.y;
+  const len = Math.max(1, Math.hypot(dx, dy));
+  const angle = Math.atan2(dx, dy);
+  const tangVel = p.vx * (dy / len) - p.vy * (dx / len);
+  swing.idleAngle = angle;
+  swing.idleAngVel = tangVel / len;
+  swing.cooldown = PHYSICS.REGRAB_COOLDOWN;
+
+  // Subtle upward release pop when swinging horizontally/upward
+  if (p.vy < 190) {
+    const dir = Math.abs(p.vx) > 25 ? Math.sign(p.vx) : p.facing;
+    p.vx += dir * PHYSICS.RELEASE_VX_BOOST;
+    p.vy += PHYSICS.RELEASE_VY_POP;
+  }
+
+  p.attachedSwing = null;
+  SoundManager.playRelease();
+  spawnParticles(p.x, p.y, "#38bdf8", 8, 120);
+}
+
+function getWindAtPlayer() {
+  const p = gameState.player;
+  let wx = 0;
+  let wy = 0;
+  for (const wz of gameState.windZones) {
+    if (p.x >= wz.x && p.x <= wz.x + wz.w && p.y >= wz.y && p.y <= wz.y + wz.h) {
+      wx += wz.windX;
+      wy += wz.windY;
+    }
+  }
+  return { wx, wy };
+}
+
+function updatePlayerMovement(dt) {
+  const p = gameState.player;
+  const moveDir = (inputState.right ? 1 : 0) - (inputState.left ? 1 : 0);
+  if (moveDir !== 0) {
+    p.facing = moveDir;
+  }
+
+  if (p.grounded && p.onPlatform) {
+    // Carry player with moving platform
+    p.x += p.onPlatform.dx;
+    p.y += p.onPlatform.dy;
+  }
+
+  if (!p.attachedSwing) {
+    if (p.grounded) {
+      if (moveDir !== 0) {
+        p.vx += moveDir * PHYSICS.GROUND_ACCEL * dt;
+        if (Math.abs(p.vx) > PHYSICS.MOVE_SPEED) {
+          p.vx = moveDir * PHYSICS.MOVE_SPEED;
+        }
+        p.animPhase += dt * 12;
+      } else {
+        const drop = PHYSICS.GROUND_FRICTION * dt;
+        if (Math.abs(p.vx) <= drop) p.vx = 0;
+        else p.vx -= Math.sign(p.vx) * drop;
+      }
+    } else {
+      // Air steering without clamping high swing launch speeds
+      if (moveDir !== 0) {
+        const currentAlong = p.vx * moveDir;
+        if (currentAlong < PHYSICS.AIR_CONTROL_CAP) {
+          p.vx += moveDir * PHYSICS.AIR_ACCEL * dt;
+          if (p.vx * moveDir > PHYSICS.AIR_CONTROL_CAP && currentAlong <= PHYSICS.AIR_CONTROL_CAP) {
+            p.vx = moveDir * PHYSICS.AIR_CONTROL_CAP;
+          }
+        }
+      }
+    }
+  }
+
+  // Handle buffered jump & coyote time
+  if (p.grounded) {
+    p.coyoteTimer = PHYSICS.COYOTE_TIME;
+  } else {
+    p.coyoteTimer = Math.max(0, p.coyoteTimer - dt);
+  }
+
+  if (inputState.jumpPressed) {
+    inputState.jumpPressed = false;
+    if (p.attachedSwing) {
+      releaseFromSwing();
+      return;
+    }
+    p.jumpBufferTimer = PHYSICS.JUMP_BUFFER;
+  } else {
+    p.jumpBufferTimer = Math.max(0, p.jumpBufferTimer - dt);
+  }
+
+  if (p.jumpBufferTimer > 0 && p.coyoteTimer > 0 && !p.attachedSwing) {
+    p.vy = PHYSICS.JUMP_VELOCITY;
+    p.grounded = false;
+    p.onPlatform = null;
+    p.coyoteTimer = 0;
+    p.jumpBufferTimer = 0;
+    SoundManager.playJump();
+    spawnParticles(p.x, p.y + p.radius, "#e2e8f0", 8, 110);
+  }
+
+  // Handle Grab / Release button (E or Mobile GRAB)
+  if (inputState.grabPressed) {
+    inputState.grabPressed = false;
+    if (p.attachedSwing) {
+      releaseFromSwing();
+    } else {
+      const nearest = findNearestSwingAnchor();
+      if (nearest) {
+        attachToSwing(nearest);
+      }
+    }
+  }
+}
+
+function applyGravityAndPhysics(dt) {
+  const p = gameState.player;
+  const wind = getWindAtPlayer();
+
+  if (p.attachedSwing) {
+    simulatePendulum(dt, wind);
+  } else {
+    p.vy += (PHYSICS.GRAVITY + wind.wy) * dt;
+    p.vx += wind.wx * dt;
+
+    // Gentle terminal speed cap for stability
+    if (p.vy > 1050) p.vy = 1050;
+
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+  }
+}
+
+function simulatePendulum(dt, wind) {
+  const p = gameState.player;
+  const swing = p.attachedSwing;
+  const moveDir = (inputState.right ? 1 : 0) - (inputState.left ? 1 : 0);
+
+  // Smoothly adjust rope length toward ideal swing length
+  if (p.targetRopeLength !== undefined) {
+    const diff = p.targetRopeLength - p.ropeLength;
+    p.ropeLength += diff * Math.min(1, dt * 7.5);
+  }
+
+  // Sub-step pendulum integration for rock-solid accuracy at any framerate
+  const steps = Math.max(1, Math.ceil(dt / PHYSICS.MAX_SUBSTEP_DT));
+  const subDt = dt / steps;
+
+  for (let i = 0; i < steps; i++) {
+    p.vy += (PHYSICS.GRAVITY + wind.wy) * subDt;
+    p.vx += wind.wx * subDt;
+
+    const dx = p.x - swing.x;
+    const dy = p.y - swing.y;
+    const dist = Math.max(1, Math.hypot(dx, dy));
+    const nx = dx / dist;
+    const ny = dy / dist;
+
+    // Tangent pointing rightward at bottom of arc: (ny, -nx)
+    const tx = ny;
+    const ty = -nx;
+
+    if (moveDir !== 0) {
+      p.vx += tx * moveDir * PHYSICS.SWING_PUMP_ACCEL * subDt;
+      p.vy += ty * moveDir * PHYSICS.SWING_PUMP_ACCEL * subDt;
+    }
+
+    p.x += p.vx * subDt;
+    p.y += p.vy * subDt;
+
+    // Enforce taut radial rope constraint
+    const cdx = p.x - swing.x;
+    const cdy = p.y - swing.y;
+    const cdist = Math.max(0.0001, Math.hypot(cdx, cdy));
+    const cnx = cdx / cdist;
+    const cny = cdy / cdist;
+
+    p.x = swing.x + cnx * p.ropeLength;
+    p.y = swing.y + cny * p.ropeLength;
+
+    const radialVel = p.vx * cnx + p.vy * cny;
+    p.vx -= radialVel * cnx;
+    p.vy -= radialVel * cny;
+
+    // Slight damping to keep physics clean
+    const damp = Math.exp(-PHYSICS.SWING_DAMPING * subDt);
+    p.vx *= damp;
+    p.vy *= damp;
+  }
+
+  const speed = Math.hypot(p.vx, p.vy);
+  if (speed > 340) {
+    SoundManager.playSwingWhoosh(Math.min(1, (speed - 340) / 360));
+  }
+}
+
+function updateSwingsAndWorld(dt) {
+  gameState.worldTime += dt;
+
+  // Update swing cooldowns & idle pendulum sway
+  for (const swing of gameState.swings) {
+    if (swing.cooldown > 0) {
+      swing.cooldown = Math.max(0, swing.cooldown - dt);
+    }
+    if (gameState.player.attachedSwing !== swing) {
+      // Gentle damped pendulum return
+      const angAccel = -(PHYSICS.GRAVITY / swing.length) * Math.sin(swing.idleAngle);
+      swing.idleAngVel += angAccel * dt;
+      swing.idleAngVel *= Math.exp(-1.8 * dt);
+      swing.idleAngle += swing.idleAngVel * dt;
+    }
+  }
+
+  // Update moving platforms
+  for (const plat of gameState.platforms) {
+    plat.prevX = plat.x;
+    plat.prevY = plat.y;
+    if (plat.type === "moving") {
+      const offset = Math.sin(gameState.worldTime * plat.speed + (plat.phase || 0)) * plat.amplitude;
+      if (plat.moveAxis === "x") plat.x = plat.baseX + offset;
+      else plat.y = plat.baseY + offset;
+    }
+    plat.dx = plat.x - plat.prevX;
+    plat.dy = plat.y - plat.prevY;
+  }
+
+  updateObstacles(dt);
+
+  // Update wind streaks
+  for (const streak of gameState.windStreaks) {
+    const wz = gameState.windZones.find((z) => z.id === streak.zoneId);
+    if (!wz) continue;
+    streak.x += wz.windX * 0.9 * streak.speedScale * dt;
+    streak.y += wz.windY * 0.9 * streak.speedScale * dt;
+
+    if (streak.x > wz.x + wz.w) streak.x -= wz.w;
+    if (streak.x < wz.x) streak.x += wz.w;
+    if (streak.y > wz.y + wz.h) streak.y -= wz.h;
+    if (streak.y < wz.y) streak.y += wz.h;
+  }
+}
+
+function updateObstacles() {
+  for (const obs of gameState.obstacles) {
+    const offset = Math.sin(gameState.worldTime * obs.speed + (obs.phase || 0)) * obs.amplitude;
+    if (obs.moveAxis === "x") {
+      obs.x = obs.baseX + offset;
+      obs.y = obs.baseY;
+    } else {
+      obs.x = obs.baseX;
+      obs.y = obs.baseY + offset;
+    }
+  }
+
+  for (const bar of gameState.barriers) {
+    const cyclePos = ((gameState.worldTime + (bar.phase || 0)) % bar.cycleDuration) / bar.cycleDuration;
+    const activeStart = 1 - bar.activeRatio;
+    const warnStart = Math.max(0, activeStart - 0.18);
+    if (cyclePos >= activeStart) {
+      bar.state = "active";
+    } else if (cyclePos >= warnStart) {
+      bar.state = "warning";
+    } else {
+      bar.state = "open";
+    }
+  }
+}
+
+function circleIntersectsRect(cx, cy, r, rx, ry, rw, rh) {
+  const closestX = Math.max(rx, Math.min(cx, rx + rw));
+  const closestY = Math.max(ry, Math.min(cy, ry + rh));
+  const dx = cx - closestX;
+  const dy = cy - closestY;
+  return dx * dx + dy * dy < r * r;
+}
+
+function resolvePlatformCollisions() {
+  const p = gameState.player;
+  const cfg = getCurrentConfig();
+
+  // Keep player within horizontal world boundaries
+  if (p.x - p.radius < 0) {
+    p.x = p.radius;
+    if (p.vx < 0) p.vx = 0;
+  }
+  if (p.x + p.radius > cfg.worldWidth) {
+    p.x = cfg.worldWidth - p.radius;
+    if (p.vx > 0) p.vx = 0;
+  }
+
+  if (p.attachedSwing) {
+    // Allow touching/landing only when unattached; if grazing a platform while swinging, prevent clipping inside solid floor
+    for (const plat of gameState.platforms) {
+      if (circleIntersectsRect(p.x, p.y, p.radius, plat.x, plat.y, plat.w, plat.h)) {
+        if (p.y < plat.y + 14 && p.vy > 0) {
+          p.y = plat.y - p.radius;
+          p.vy = 0;
+        }
+      }
+    }
+    p.grounded = false;
+    p.onPlatform = null;
+    return;
+  }
+
+  const wasGrounded = p.grounded;
+  p.grounded = false;
+  p.onPlatform = null;
+
+  for (const plat of gameState.platforms) {
+    if (!circleIntersectsRect(p.x, p.y, p.radius, plat.x, plat.y, plat.w, plat.h)) {
+      continue;
+    }
+
+    const overlapTop = p.y + p.radius - plat.y;
+    const overlapBottom = plat.y + plat.h - (p.y - p.radius);
+    const overlapLeft = p.x + p.radius - plat.x;
+    const overlapRight = plat.x + plat.w - (p.x - p.radius);
+
+    const minOverlap = Math.min(overlapTop, overlapBottom, overlapLeft, overlapRight);
+
+    if (minOverlap === overlapTop && p.vy >= -40) {
+      p.y = plat.y - p.radius;
+      if (!wasGrounded && p.vy > 180) {
+        SoundManager.playLand();
+        p.landSquash = 0.22;
+        spawnParticles(p.x, plat.y, "#cbd5e1", 7, 90);
+      }
+      p.vy = 0;
+      p.grounded = true;
+      p.onPlatform = plat;
+
+      // Score safe landing on new platforms
+      if (!p.visitedPlatforms.has(plat.id)) {
+        p.visitedPlatforms.add(plat.id);
+        if (plat.type !== "goal") {
+          awardScore(100, "Safe Landing!", p.x, p.y);
+        }
+      }
+
+      if (plat.type === "goal") {
+        completeLevel();
+        return;
+      }
+    } else if (minOverlap === overlapBottom && p.vy < 0) {
+      p.y = plat.y + plat.h + p.radius;
+      p.vy = 0;
+    } else if (minOverlap === overlapLeft) {
+      p.x = plat.x - p.radius;
+      if (p.vx > 0) p.vx = 0;
+    } else if (minOverlap === overlapRight) {
+      p.x = plat.x + plat.w + p.radius;
+      if (p.vx < 0) p.vx = 0;
+    }
+  }
+}
+
+function checkObstacleCollisions() {
+  const p = gameState.player;
+
+  // Check moving blockers (slightly forgiving inner hitbox)
+  for (const obs of gameState.obstacles) {
+    if (circleIntersectsRect(p.x, p.y, p.radius - 3, obs.x, obs.y, obs.w, obs.h)) {
+      triggerGameOver("Hit a moving canyon blocker!");
+      return;
+    }
+    if (!p.dodgedObstacles.has(obs.id) && p.x > obs.x + obs.w + 25) {
+      p.dodgedObstacles.add(obs.id);
+      awardScore(100, "Blocker Cleared!", p.x, p.y);
+    }
+  }
+
+  // Check active timed barriers
+  for (const bar of gameState.barriers) {
+    if (bar.state === "active" && circleIntersectsRect(p.x, p.y, p.radius - 3, bar.x, bar.y, bar.w, bar.h)) {
+      triggerGameOver("Struck by an active energy barrier!");
+      return;
+    }
+    if (!p.dodgedObstacles.has(bar.id) && p.x > bar.x + bar.w + 25) {
+      p.dodgedObstacles.add(bar.id);
+      awardScore(125, "Barrier Passed!", p.x, p.y);
+    }
+  }
+
+  // Check falling into danger zone
+  if (p.y - p.radius > DANGER_Y) {
+    triggerGameOver("You fell into the canyon below!");
+  }
+}
+
+function completeLevel() {
+  if (gameState.status !== "playing") return;
+
+  const cfg = getCurrentConfig();
+  const baseCompletionBonus = 300 + cfg.id * 100;
+  const timeBonus = Math.max(0, Math.round((cfg.parTime - gameState.timer) * 12));
+  const earnedTotal = gameState.levelScore + baseCompletionBonus + timeBonus;
+
+  gameState.levelScore = earnedTotal;
+  gameState.totalScore += baseCompletionBonus + timeBonus;
+  gameState.completedLevels[cfg.id] = true;
+
+  if (!gameState.bestScores[cfg.id] || earnedTotal > gameState.bestScores[cfg.id]) {
+    gameState.bestScores[cfg.id] = earnedTotal;
+  }
+
+  if (cfg.id < LEVEL_CONFIGS.length && gameState.unlockedLevel < cfg.id + 1) {
+    gameState.unlockedLevel = cfg.id + 1;
+  }
+
+  saveProgress();
+  updateHUD();
+
+  if (cfg.id === LEVEL_CONFIGS.length) {
+    SoundManager.playVictory();
+    spawnVictoryConfetti();
+    dom.victoryScore.textContent = `${gameState.totalScore}`;
+    dom.victoryTime.textContent = `${gameState.timer.toFixed(1)}s`;
+    setScreen("victory");
+  } else {
+    SoundManager.playLevelComplete();
+    dom.completeTitle.textContent = `Level ${cfg.id}: ${cfg.name} Cleared!`;
+    dom.completeScore.textContent = `${earnedTotal}`;
+    dom.completeTime.textContent = `${gameState.timer.toFixed(1)}s`;
+    dom.completeTotal.textContent = `${gameState.totalScore}`;
+    setScreen("levelComplete");
+  }
+}
+
+function triggerGameOver(reason) {
+  if (gameState.status !== "playing") return;
+  SoundManager.playHit();
+  spawnParticles(gameState.player.x, gameState.player.y, "#ef476f", 20, 240);
+  dom.gameoverReason.textContent = reason;
+  setScreen("gameover");
+}
+
+function spawnVictoryConfetti() {
+  const colors = ["#ffd166", "#06d6a0", "#38bdf8", "#ef476f", "#c084fc", "#ffffff"];
+  const baseX = gameState.cameraX + VIRTUAL_WIDTH * 0.5;
+  for (let i = 0; i < 110; i++) {
+    gameState.confetti.push({
+      x: baseX + (Math.random() - 0.5) * 900,
+      y: 120 + Math.random() * 260,
+      vx: (Math.random() - 0.5) * 260,
+      vy: -240 - Math.random() * 260,
+      size: 6 + Math.random() * 6,
+      rot: Math.random() * Math.PI * 2,
+      rotSpeed: (Math.random() - 0.5) * 8,
+      color: colors[i % colors.length]
+    });
+  }
+}
+
+function updateParticlesAndPopups(dt) {
+  for (let i = gameState.particles.length - 1; i >= 0; i--) {
+    const pt = gameState.particles[i];
+    pt.vy += 420 * dt;
+    pt.x += pt.vx * dt;
+    pt.y += pt.vy * dt;
+    pt.life -= dt;
+    if (pt.life <= 0) gameState.particles.splice(i, 1);
+  }
+
+  for (let i = gameState.popups.length - 1; i >= 0; i--) {
+    const pop = gameState.popups[i];
+    pop.y -= 36 * dt;
+    pop.life -= dt;
+    if (pop.life <= 0) gameState.popups.splice(i, 1);
+  }
+
+  for (const cf of gameState.confetti) {
+    cf.vy += 450 * dt;
+    cf.x += cf.vx * dt;
+    cf.y += cf.vy * dt;
+    cf.rot += cf.rotSpeed * dt;
+    if (cf.y > VIRTUAL_HEIGHT + 30) {
+      cf.y = -20;
+      cf.vy = 80 + Math.random() * 140;
+    }
+  }
+}
+
+function updateCamera(dt) {
+  const cfg = getCurrentConfig();
+  if (cfg.worldWidth <= VIRTUAL_WIDTH) {
+    gameState.cameraX = 0;
+    return;
+  }
+  const targetX = Math.max(
+    0,
+    Math.min(cfg.worldWidth - VIRTUAL_WIDTH, gameState.player.x - VIRTUAL_WIDTH * 0.36)
+  );
+  gameState.cameraX += (targetX - gameState.cameraX) * Math.min(1, dt * 6.5);
+}
+
+/* ==========================================================================
+   9. HUD & CONTEXTUAL PROMPTS
+   ========================================================================== */
+
+function updateHUD() {
+  const cfg = getCurrentConfig();
+  const p = gameState.player;
+
+  dom.hudLevel.textContent = `${cfg.id} / ${LEVEL_CONFIGS.length}`;
+  dom.hudLevelName.textContent = `Level ${cfg.id}: ${cfg.name}`;
+  dom.hudScore.textContent = `${gameState.totalScore}`;
+  dom.hudTimer.textContent = cfg.id === 1 ? "No Limit" : `${gameState.timer.toFixed(1)}s`;
+
+  const startX = cfg.spawn.x;
+  const goalX = cfg.goal.x;
+  const pct = Math.max(0, Math.min(100, Math.round(((p.x - startX) / (goalX - startX)) * 100)));
+  dom.hudProgressPct.textContent = `${pct}%`;
+  dom.hudProgressFill.style.width = `${pct}%`;
+
+  const nearestSwing = findNearestSwingAnchor();
+
+  if (p.attachedSwing) {
+    dom.hudSwingStatus.textContent = "Swinging!";
+    dom.hudSwingStatus.className = "swing-badge status-swinging";
+    dom.touchGrab.textContent = "RELEASE";
+    dom.touchGrab.classList.add("is-attached");
+  } else if (nearestSwing) {
+    dom.hudSwingStatus.textContent = "Swing Ready!";
+    dom.hudSwingStatus.className = "swing-badge status-ready";
+    dom.touchGrab.textContent = "GRAB!";
+    dom.touchGrab.classList.remove("is-attached");
+  } else if (p.grounded) {
+    dom.hudSwingStatus.textContent = "On Platform";
+    dom.hudSwingStatus.className = "swing-badge status-ground";
+    dom.touchGrab.textContent = "GRAB";
+    dom.touchGrab.classList.remove("is-attached");
+  } else {
+    dom.hudSwingStatus.textContent = "Airborne";
+    dom.hudSwingStatus.className = "swing-badge status-air";
+    dom.touchGrab.textContent = "GRAB";
+    dom.touchGrab.classList.remove("is-attached");
+  }
+
+  // Contextual control hint
+  if (gameState.status === "playing") {
+    let hint = "";
+    if (p.attachedSwing) {
+      hint = gameState.isTouchDevice
+        ? "Hold ◀ / ▶ to Pump Momentum • Tap RELEASE or JUMP to Launch!"
+        : "Hold A / D to Pump Momentum • Press SPACE or E to Release!";
+    } else if (nearestSwing) {
+      hint = gameState.isTouchDevice
+        ? "Swing in Range! Tap GRAB to Attach!"
+        : "Swing in Range! Press E to Attach to Rope!";
+    } else if (p.grounded) {
+      if (cfg.id === 1) {
+        hint = gameState.isTouchDevice
+          ? "Tutorial: Move with ◀ / ▶, tap JUMP toward the glowing rope, then tap GRAB!"
+          : "Tutorial: Move with A / D (or ◀ / ▶), press SPACE to jump toward the glowing rope!";
+      } else {
+        hint = gameState.isTouchDevice
+          ? "Run with ◀ / ▶ • Tap JUMP to leap across the gap"
+          : "Move: A / D • Jump: SPACE • Attach: E • Pause: P • Restart: R";
+      }
+    } else {
+      hint = gameState.isTouchDevice
+        ? "Steer in air with ◀ / ▶ • Tap GRAB near a glowing swing ring"
+        : "Steer with A / D • Press E when near a glowing swing ring";
+    }
+    dom.contextHint.textContent = hint;
+  }
+}
+
+/* ==========================================================================
+   10. CANVAS RENDERING (CARTOON ENVIRONMENTS, CHAINS, HERO, OBSTACLES)
+   ========================================================================== */
+
+function renderGame() {
+  const ctx = dom.ctx;
+  const cfg = getCurrentConfig();
+  const theme = cfg.theme;
+
+  ctx.clearRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+
+  // 1. Sky gradient
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, VIRTUAL_HEIGHT);
+  skyGrad.addColorStop(0, theme.skyTop);
+  skyGrad.addColorStop(1, theme.skyBottom);
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+
+  // Sun / Moon
+  ctx.save();
+  ctx.fillStyle = theme.sunColor;
+  ctx.globalAlpha = 0.9;
+  ctx.beginPath();
+  ctx.arc(VIRTUAL_WIDTH - 190 - gameState.cameraX * 0.04, 115, 52, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 0.22;
+  ctx.beginPath();
+  ctx.arc(VIRTUAL_WIDTH - 190 - gameState.cameraX * 0.04, 115, 78, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // 2. Parallax Clouds
+  drawClouds(ctx, theme.cloudColor);
+
+  // 3. Parallax Mountains
+  drawMountainLayer(ctx, theme.mountainFar, 0.16, 420, 125, 290);
+  drawMountainLayer(ctx, theme.mountainNear, 0.3, 480, 95, 220);
+
+  // World-space rendering
+  ctx.save();
+  ctx.translate(-gameState.cameraX, 0);
+
+  // 4. Wind Zones
+  drawWindZones(ctx);
+
+  // 5. Platforms & Trees
+  drawPlatforms(ctx, cfg);
+
+  // 6. Goal Flag / Portal
+  drawGoalMarker(ctx, cfg.goal);
+
+  // 7. Timed Barriers & Moving Obstacles
+  drawBarriers(ctx);
+  drawObstacles(ctx);
+
+  // 8. Swing Anchors & Chains
+  drawSwings(ctx);
+
+  // 9. Player Character
+  drawPlayer(ctx);
+
+  // 10. Particles & Floating Score Popups
+  drawParticlesAndPopups(ctx);
+
+  // 11. Danger Chasm at bottom
+  const chasmGrad = ctx.createLinearGradient(0, DANGER_Y - 55, 0, VIRTUAL_HEIGHT);
+  chasmGrad.addColorStop(0, "rgba(0,0,0,0)");
+  chasmGrad.addColorStop(0.55, theme.chasmTop);
+  chasmGrad.addColorStop(1, theme.chasmBottom);
+  ctx.fillStyle = chasmGrad;
+  ctx.fillRect(gameState.cameraX, DANGER_Y - 55, VIRTUAL_WIDTH, VIRTUAL_HEIGHT - (DANGER_Y - 55));
+
+  // Level 1 Tutorial Callout Arrows
+  if (cfg.id === 1) {
+    drawLevel1TutorialCallouts(ctx);
+  }
+
+  // Victory Confetti
+  if (gameState.status === "victory") {
+    drawConfetti(ctx);
+  }
+
+  ctx.restore();
+}
+
+function drawClouds(ctx, cloudColor) {
+  ctx.save();
+  ctx.fillStyle = cloudColor;
+  for (let i = 0; i < 6; i++) {
+    const cx = ((i * 280 - gameState.cameraX * 0.12 + gameState.worldTime * 12) % (VIRTUAL_WIDTH + 240)) - 120;
+    const cy = 75 + (i % 3) * 52;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 26, 0, Math.PI * 2);
+    ctx.arc(cx + 24, cy - 10, 32, 0, Math.PI * 2);
+    ctx.arc(cx + 52, cy, 24, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawMountainLayer(ctx, color, parallax, baseY, amp, step) {
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(0, VIRTUAL_HEIGHT);
+  const offset = gameState.cameraX * parallax;
+  const firstIdx = Math.floor(offset / step) - 1;
+  const lastIdx = Math.ceil((offset + VIRTUAL_WIDTH) / step) + 1;
+  for (let idx = firstIdx; idx <= lastIdx; idx++) {
+    const screenX = idx * step - offset;
+    const peakH = baseY - (Math.sin(idx * 2.17) * 0.5 + 0.5) * amp;
+    ctx.lineTo(screenX, baseY);
+    ctx.lineTo(screenX + step * 0.5, peakH);
+  }
+  ctx.lineTo(VIRTUAL_WIDTH, baseY);
+  ctx.lineTo(VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawWindZones(ctx) {
+  for (const wz of gameState.windZones) {
+    const isTail = wz.windX >= 0;
+    ctx.save();
+    ctx.fillStyle = isTail ? "rgba(16, 185, 129, 0.1)" : "rgba(56, 189, 248, 0.11)";
+    ctx.strokeStyle = isTail ? "rgba(52, 211, 153, 0.35)" : "rgba(125, 211, 252, 0.35)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([8, 6]);
+    ctx.fillRect(wz.x, wz.y, wz.w, wz.h);
+    ctx.strokeRect(wz.x, wz.y, wz.w, wz.h);
+    ctx.setLineDash([]);
+
+    // Zone Header Badge
+    ctx.fillStyle = isTail ? "rgba(6, 95, 70, 0.85)" : "rgba(12, 74, 110, 0.85)";
+    ctx.fillRect(wz.x + 12, wz.y + 10, 150, 26);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 13px Segoe UI, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(`${isTail ? "💨 >>>" : "❄️ <<<"} ${wz.label}`, wz.x + 20, wz.y + 28);
+
+    // Animated Wind Streaks
+    ctx.strokeStyle = isTail ? "rgba(110, 231, 183, 0.65)" : "rgba(186, 230, 253, 0.65)";
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = "round";
+    for (const s of gameState.windStreaks) {
+      if (s.zoneId !== wz.id) continue;
+      const dir = isTail ? 1 : -1;
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y);
+      ctx.lineTo(s.x + dir * s.len, s.y + (wz.windY / 350) * s.len);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+function drawPlatforms(ctx, cfg) {
+  const theme = cfg.theme;
+  for (const plat of gameState.platforms) {
+    ctx.save();
+    // Main rock/earth body
+    ctx.fillStyle = theme.cliffColor;
+    ctx.beginPath();
+    ctx.roundRect(plat.x, plat.y, plat.w, plat.h, 10);
+    ctx.fill();
+
+    // Subtle stone shading
+    ctx.fillStyle = "rgba(0, 0, 0, 0.18)";
+    ctx.fillRect(plat.x + 12, plat.y + 24, plat.w - 24, Math.max(0, plat.h - 32));
+
+    // Top turf / cap
+    ctx.fillStyle = plat.type === "goal" ? "#10b981" : theme.grassColor;
+    ctx.beginPath();
+    ctx.roundRect(plat.x - 2, plat.y, plat.w + 4, 14, 7);
+    ctx.fill();
+
+    // Border highlight
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(plat.x, plat.y, plat.w, plat.h, 10);
+    ctx.stroke();
+
+    // Decorative tree on start/end large cliffs
+    if (plat.h > 100) {
+      const treeX = plat.type === "goal" ? plat.x + plat.w - 45 : plat.x + 42;
+      drawTree(ctx, treeX, plat.y, theme.treeColor);
+    }
+
+    // Moving platform indicator arrows
+    if (plat.type === "moving") {
+      ctx.fillStyle = "#fde047";
+      ctx.font = "bold 12px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(plat.moveAxis === "x" ? "◀ MOVING ▶" : "▲ MOVING ▼", plat.x + plat.w / 2, plat.y + 24);
+    }
+    ctx.restore();
+  }
+}
+
+function drawTree(ctx, x, groundY, foliageColor) {
+  ctx.save();
+  ctx.fillStyle = "#5c3a21";
+  ctx.fillRect(x - 6, groundY - 46, 12, 46);
+
+  ctx.fillStyle = foliageColor;
+  ctx.beginPath();
+  ctx.moveTo(x, groundY - 102);
+  ctx.lineTo(x - 28, groundY - 40);
+  ctx.lineTo(x + 28, groundY - 40);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(x, groundY - 128);
+  ctx.lineTo(x - 22, groundY - 72);
+  ctx.lineTo(x + 22, groundY - 72);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawGoalMarker(ctx, goal) {
+  ctx.save();
+  const poleX = goal.x;
+  const poleY = goal.y;
+
+  // Pole
+  ctx.strokeStyle = "#f8fafc";
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(poleX, poleY);
+  ctx.lineTo(poleX, poleY - 96);
+  ctx.stroke();
+
+  // Waving Flag
+  const wave = Math.sin(gameState.worldTime * 5) * 5;
+  ctx.fillStyle = "#ffd166";
+  ctx.beginPath();
+  ctx.moveTo(poleX + 2, poleY - 94);
+  ctx.quadraticCurveTo(poleX + 28, poleY - 98 + wave, poleX + 58, poleY - 82);
+  ctx.lineTo(poleX + 2, poleY - 64);
+  ctx.closePath();
+  ctx.fill();
+
+  // Glow ring around landing pad
+  ctx.fillStyle = "rgba(16, 185, 129, 0.28)";
+  ctx.fillRect(poleX - 55, poleY - 6, 110, 6);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 13px Segoe UI, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(goal.label, poleX, poleY - 108);
+  ctx.restore();
+}
+
+function drawObstacles(ctx) {
+  for (const obs of gameState.obstacles) {
+    ctx.save();
+    // Moving track rail hint
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    if (obs.moveAxis === "x") {
+      ctx.moveTo(obs.baseX - obs.amplitude, obs.baseY + obs.h / 2);
+      ctx.lineTo(obs.baseX + obs.amplitude + obs.w, obs.baseY + obs.h / 2);
+    } else {
+      ctx.moveTo(obs.baseX + obs.w / 2, obs.baseY - obs.amplitude);
+      ctx.lineTo(obs.baseX + obs.w / 2, obs.baseY + obs.amplitude + obs.h);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Spiked drone body
+    ctx.fillStyle = "#ef476f";
+    ctx.beginPath();
+    ctx.roundRect(obs.x, obs.y, obs.w, obs.h, 8);
+    ctx.fill();
+
+    ctx.strokeStyle = "#ffe5ec";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Hazard stripes
+    ctx.fillStyle = "#1e1b18";
+    for (let sx = obs.x + 8; sx < obs.x + obs.w - 10; sx += 16) {
+      ctx.fillRect(sx, obs.y + 6, 7, obs.h - 12);
+    }
+    ctx.restore();
+  }
+}
+
+function drawBarriers(ctx) {
+  for (const bar of gameState.barriers) {
+    ctx.save();
+    // Emitter caps top & bottom
+    ctx.fillStyle = "#334155";
+    ctx.fillRect(bar.x - 4, bar.y - 10, bar.w + 8, 12);
+    ctx.fillRect(bar.x - 4, bar.y + bar.h - 2, bar.w + 8, 12);
+
+    if (bar.state === "active") {
+      ctx.fillStyle = "rgba(239, 71, 111, 0.88)";
+      ctx.fillRect(bar.x, bar.y, bar.w, bar.h);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(bar.x + bar.w * 0.35, bar.y, bar.w * 0.3, bar.h);
+    } else if (bar.state === "warning") {
+      const pulse = 0.35 + 0.35 * Math.sin(gameState.worldTime * 22);
+      ctx.fillStyle = `rgba(255, 183, 3, ${pulse})`;
+      ctx.fillRect(bar.x + 4, bar.y, bar.w - 8, bar.h);
+    } else {
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.35)";
+      ctx.setLineDash([4, 6]);
+      ctx.strokeRect(bar.x + 6, bar.y, bar.w - 12, bar.h);
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
+  }
+}
+
+function drawSwings(ctx) {
+  const p = gameState.player;
+  const nearest = findNearestSwingAnchor();
+
+  for (const swing of gameState.swings) {
+    const isAttached = p.attachedSwing === swing;
+    const isNearest = nearest === swing;
+
+    const endX = isAttached ? p.x : swing.x + Math.sin(swing.idleAngle) * swing.length;
+    const endY = isAttached ? p.y : swing.y + Math.cos(swing.idleAngle) * swing.length;
+
+    ctx.save();
+
+    // Overhead support bracket / sky beam
+    ctx.strokeStyle = "#475569";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(swing.x, 0);
+    ctx.lineTo(swing.x, swing.y);
+    ctx.stroke();
+
+    // Subtle grab range halo when nearby or in Level 1
+    if (isNearest || (!isAttached && getCurrentConfig().id === 1)) {
+      const pulse = 1 + Math.sin(gameState.worldTime * 6) * 0.06;
+      ctx.strokeStyle = isNearest ? "rgba(255, 209, 102, 0.85)" : "rgba(255, 255, 255, 0.25)";
+      ctx.lineWidth = isNearest ? 3 : 1.5;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.arc(endX, endY, (isNearest ? 56 : 44) * pulse, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Chain links from anchor to player/handle
+    const dx = endX - swing.x;
+    const dy = endY - swing.y;
+    const totalLen = Math.hypot(dx, dy);
+    const links = Math.max(4, Math.floor(totalLen / 18));
+
+    for (let i = 0; i < links; i++) {
+      const t1 = i / links;
+      const t2 = (i + 0.78) / links;
+      ctx.strokeStyle = i % 2 === 0 ? "#e2e8f0" : "#94a3b8";
+      ctx.lineWidth = 4.5;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(swing.x + dx * t1, swing.y + dy * t1);
+      ctx.lineTo(swing.x + dx * t2, swing.y + dy * t2);
+      ctx.stroke();
+    }
+
+    // Anchor Ring Hub
+    ctx.fillStyle = isAttached ? "#06d6a0" : "#ffb703";
+    ctx.beginPath();
+    ctx.arc(swing.x, swing.y, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Hanging Handle Ring (when unattached)
+    if (!isAttached) {
+      ctx.fillStyle = isNearest ? "#ffd166" : "#f8fafc";
+      ctx.beginPath();
+      ctx.arc(endX, endY, isNearest ? 13 : 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = isNearest ? "#fb8500" : "#334155";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      if (isNearest) {
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "bold 12px Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(gameState.isTouchDevice ? "!" : "E", endX, endY + 0.5);
+      }
+    }
+
+    ctx.restore();
+  }
+}
+
+function drawPlayer(ctx) {
+  const p = gameState.player;
+  ctx.save();
+  ctx.translate(p.x, p.y);
+
+  // Rotate slightly along swing rope or horizontal velocity
+  let tilt = 0;
+  if (p.attachedSwing) {
+    tilt = Math.atan2(p.x - p.attachedSwing.x, p.y - p.attachedSwing.y) * -0.55;
+  } else if (!p.grounded) {
+    tilt = Math.max(-0.32, Math.min(0.32, p.vx * 0.00055));
+  }
+  ctx.rotate(tilt);
+
+  // Squash & stretch on landing
+  const squashX = 1 + p.landSquash;
+  const squashY = 1 - p.landSquash * 0.8;
+  ctx.scale(squashX, squashY);
+
+  // Flowing scarf tail
+  const scarfDir = p.vx !== 0 ? -Math.sign(p.vx) : -p.facing;
+  const flutter = Math.sin(gameState.worldTime * 16) * 4;
+  ctx.strokeStyle = "#ef476f";
+  ctx.lineWidth = 6;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(0, -4);
+  ctx.quadraticCurveTo(scarfDir * 14, -8 + flutter, scarfDir * 25, -2 - flutter);
+  ctx.stroke();
+
+  // Legs (animated run / swing tuck)
+  ctx.strokeStyle = "#1e293b";
+  ctx.lineWidth = 5;
+  const legSwing = p.grounded ? Math.sin(p.animPhase) * (Math.abs(p.vx) > 20 ? 7 : 0) : 5;
+  ctx.beginPath();
+  ctx.moveTo(-5, 10);
+  ctx.lineTo(-7 - legSwing, 20);
+  ctx.moveTo(5, 10);
+  ctx.lineTo(7 + legSwing, 20);
+  ctx.stroke();
+
+  // Body / Helmet Hero
+  ctx.fillStyle = p.attachedSwing ? "#06d6a0" : "#38bdf8";
+  ctx.beginPath();
+  ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Visor / Face
+  const eyeOffsetX = p.facing * 5;
+  ctx.fillStyle = "#0f172a";
+  ctx.beginPath();
+  ctx.roundRect(eyeOffsetX - 7, -7, 15, 9, 4);
+  ctx.fill();
+
+  // Glowing eyes
+  ctx.fillStyle = "#fde047";
+  ctx.beginPath();
+  ctx.arc(eyeOffsetX - 2, -2.5, 2.2, 0, Math.PI * 2);
+  ctx.arc(eyeOffsetX + 4, -2.5, 2.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Arm reaching up when swinging
+  if (p.attachedSwing) {
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(0, -8);
+    ctx.lineTo(0, -p.radius - 6);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+function drawParticlesAndPopups(ctx) {
+  for (const pt of gameState.particles) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+    ctx.fillStyle = pt.color;
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  for (const pop of gameState.popups) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife);
+    ctx.fillStyle = "#ffd166";
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 4;
+    ctx.font = "bold 17px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.strokeText(pop.text, pop.x, pop.y);
+    ctx.fillText(pop.text, pop.x, pop.y);
+    ctx.restore();
+  }
+}
+
+function drawLevel1TutorialCallouts(ctx) {
+  ctx.save();
+  ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+  ctx.beginPath();
+  ctx.roundRect(45, 345, 255, 56, 12);
+  ctx.roundRect(390, 62, 195, 44, 10);
+  ctx.roundRect(700, 62, 195, 44, 10);
+  ctx.fill();
+
+  ctx.fillStyle = "#f8fafc";
+  ctx.font = "bold 14px Segoe UI, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("1. Run & Press SPACE to Jump", 172, 369);
+  ctx.fillStyle = "#ffd166";
+  ctx.fillText("Aim for the glowing ring →", 172, 389);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText("2. Press E to Attach!", 487, 89);
+  ctx.fillText("3. Release & Transfer!", 797, 89);
+  ctx.restore();
+}
+
+function drawConfetti(ctx) {
+  for (const cf of gameState.confetti) {
+    ctx.save();
+    ctx.translate(cf.x, cf.y);
+    ctx.rotate(cf.rot);
+    ctx.fillStyle = cf.color;
+    ctx.fillRect(-cf.size / 2, -cf.size / 3, cf.size, cf.size * 0.66);
+    ctx.restore();
+  }
+}
+
+/* ==========================================================================
+   11. MAIN GAME LOOP & INITIALIZATION
+   ========================================================================== */
+
+let lastFrameTime = 0;
+
+function gameLoop(timestamp) {
+  if (!lastFrameTime) lastFrameTime = timestamp;
+  const rawDt = (timestamp - lastFrameTime) / 1000;
+  lastFrameTime = timestamp;
+
+  // Clamp dt to prevent huge physics jumps when tab is backgrounded
+  const dt = Math.min(rawDt, 0.05);
+
+  if (gameState.status === "playing") {
+    gameState.timer += dt;
+
+    if (gameState.player.landSquash > 0) {
+      gameState.player.landSquash = Math.max(0, gameState.player.landSquash - dt * 1.4);
+    }
+
+    updateSwingsAndWorld(dt);
+    updatePlayerMovement(dt);
+    applyGravityAndPhysics(dt);
+    resolvePlatformCollisions();
+
+    if (gameState.status === "playing") {
+      checkObstacleCollisions();
+      updateCamera(dt);
+      updateParticlesAndPopups(dt);
+      updateHUD();
+    }
+  } else if (gameState.status === "victory") {
+    gameState.worldTime += dt;
+    updateParticlesAndPopups(dt);
+  } else {
+    // Gentle ambient background sway on menus/overlays
+    gameState.worldTime += dt * 0.5;
+  }
+
+  renderGame();
+  requestAnimationFrame(gameLoop);
+}
+
+function ensureRoundRectPolyfill() {
+  if (typeof CanvasRenderingContext2D !== "undefined" && !CanvasRenderingContext2D.prototype.roundRect) {
+    CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+      const radius = typeof r === "number" ? Math.min(r, w / 2, h / 2) : 0;
+      this.beginPath();
+      this.moveTo(x + radius, y);
+      this.arcTo(x + w, y, x + w, y + h, radius);
+      this.arcTo(x + w, y + h, x, y + h, radius);
+      this.arcTo(x, y + h, x, y, radius);
+      this.arcTo(x, y, x + w, y, radius);
+      this.closePath();
+      return this;
+    };
+  }
+}
+
+function initGame() {
+  ensureRoundRectPolyfill();
+  cacheDomElements();
+  loadSavedProgress();
+  updateSoundButtons();
+  setupKeyboardControls();
+  setupMobileControls();
+  setupMenuButtons();
+
+  // Load Level 1 behind the main menu so the live canvas looks vibrant immediately
+  loadLevel(0);
+  setScreen("menu");
+
+  requestAnimationFrame(gameLoop);
+}
+
+// Expose safe read-only state hook for automated QA verification
+window.__CHAIN_SWING_DEBUG__ = {
+  getState: () => gameState,
+  getLevels: () => LEVEL_CONFIGS,
+  loadLevelForTest: (idx) => startLevel(idx, false)
+};
+
+window.addEventListener("DOMContentLoaded", initGame);
