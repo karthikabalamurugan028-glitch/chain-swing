@@ -40,6 +40,7 @@
       </div>
 
       <div class="hud-right">
+        <button id="btn-hud-audio" class="icon-btn" type="button" title="Audio Settings" aria-label="Audio Settings">🎚</button>
         <button id="btn-hud-sound" class="icon-btn" type="button" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
         <button id="btn-hud-restart" class="icon-btn" type="button" title="Restart Level (R)" aria-label="Restart Level">↻</button>
         <button id="btn-hud-pause" class="icon-btn" type="button" title="Pause Game (P)" aria-label="Pause Game">⏸</button>
@@ -56,6 +57,24 @@
       <!-- Toast Feedback Message -->
       <div id="feedback-banner" class="feedback-banner hidden" aria-live="assertive"></div>
 
+      <!-- Floating HUD Audio Mixer Popover -->
+      <aside id="hud-audio-popover" class="audio-popover hidden" aria-label="Audio Controls">
+        <div class="audio-popover-header">
+          <span>Audio Settings</span>
+          <button id="btn-hud-audio-close" class="audio-close-btn" type="button" aria-label="Close Audio Settings">✕</button>
+        </div>
+        <div class="audio-row">
+          <button id="btn-hud-music-toggle" class="audio-toggle-btn" type="button">🎵 Music: ON</button>
+          <input id="slider-hud-music" class="audio-slider" type="range" min="0" max="100" value="65" aria-label="Music Volume" />
+          <span id="val-hud-music" class="audio-pct">65%</span>
+        </div>
+        <div class="audio-row">
+          <button id="btn-hud-sfx-toggle" class="audio-toggle-btn" type="button">🔊 SFX: ON</button>
+          <input id="slider-hud-sfx" class="audio-slider" type="range" min="0" max="100" value="80" aria-label="SFX Volume" />
+          <span id="val-hud-sfx" class="audio-pct">80%</span>
+        </div>
+      </aside>
+
       <!-- ==================== MAIN MENU OVERLAY ==================== -->
       <section id="screen-menu" class="overlay-screen active" aria-label="Main Menu">
         <div class="menu-card">
@@ -68,6 +87,19 @@
             <button id="btn-levels" class="btn btn-secondary" type="button">🗺 Level Selection</button>
             <button id="btn-howto" class="btn btn-secondary" type="button">❓ How to Play</button>
             <button id="btn-menu-sound" class="btn btn-outline" type="button">🔊 Sound: ON</button>
+          </div>
+
+          <div class="audio-controls-box" aria-label="Audio Settings">
+            <div class="audio-row">
+              <button id="btn-menu-music-toggle" class="audio-toggle-btn" type="button">🎵 Music: ON</button>
+              <input id="slider-menu-music" class="audio-slider" type="range" min="0" max="100" value="65" aria-label="Music Volume" />
+              <span id="val-menu-music" class="audio-pct">65%</span>
+            </div>
+            <div class="audio-row">
+              <button id="btn-menu-sfx-toggle" class="audio-toggle-btn" type="button">🔊 SFX: ON</button>
+              <input id="slider-menu-sfx" class="audio-slider" type="range" min="0" max="100" value="80" aria-label="SFX Volume" />
+              <span id="val-menu-sfx" class="audio-pct">80%</span>
+            </div>
           </div>
         </div>
       </section>
@@ -126,6 +158,19 @@
             <button id="btn-resume" class="btn btn-primary" type="button">▶ Resume</button>
             <button id="btn-pause-restart" class="btn btn-secondary" type="button">↻ Restart Level</button>
             <button id="btn-pause-menu" class="btn btn-outline" type="button">🏠 Main Menu</button>
+          </div>
+
+          <div class="audio-controls-box" aria-label="Pause Audio Settings">
+            <div class="audio-row">
+              <button id="btn-pause-music-toggle" class="audio-toggle-btn" type="button">🎵 Music: ON</button>
+              <input id="slider-pause-music" class="audio-slider" type="range" min="0" max="100" value="65" aria-label="Music Volume" />
+              <span id="val-pause-music" class="audio-pct">65%</span>
+            </div>
+            <div class="audio-row">
+              <button id="btn-pause-sfx-toggle" class="audio-toggle-btn" type="button">🔊 SFX: ON</button>
+              <input id="slider-pause-sfx" class="audio-slider" type="range" min="0" max="100" value="80" aria-label="SFX Volume" />
+              <span id="val-pause-sfx" class="audio-pct">80%</span>
+            </div>
           </div>
         </div>
       </section>
