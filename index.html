@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CHAIN SWING (G0421) — Physics Swinging Game</title>
+  <link rel="icon" type="image/svg+xml" href="assets/images/icon.svg" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <!-- Top Gameplay HUD (Visible during active play / pause) -->
+    <header id="hud" class="hud hidden" aria-label="Game Status">
+      <div class="hud-left">
+        <div class="hud-pill level-pill">
+          <span class="hud-label">LEVEL</span>
+          <span id="hud-level" class="hud-value">1 / 4</span>
+        </div>
+        <div class="hud-pill score-pill">
+          <span class="hud-label">SCORE</span>
+          <span id="hud-score" class="hud-value">0</span>
+        </div>
+        <div class="hud-pill timer-pill">
+          <span class="hud-label">TIME</span>
+          <span id="hud-timer" class="hud-value">No Limit</span>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="progress-wrap" aria-label="Level Progress">
+          <div class="progress-header">
+            <span id="hud-level-name" class="progress-title">Level 1: Swing Training</span>
+            <span id="hud-progress-pct" class="progress-pct">0%</span>
+          </div>
+          <div class="progress-track">
+            <div id="hud-progress-fill" class="progress-fill"></div>
+          </div>
+        </div>
+        <div id="hud-swing-status" class="swing-badge status-ground">On Platform</div>
+      </div>
+
+      <div class="hud-right">
+        <button id="btn-hud-sound" class="icon-btn" type="button" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+        <button id="btn-hud-restart" class="icon-btn" type="button" title="Restart Level (R)" aria-label="Restart Level">↻</button>
+        <button id="btn-hud-pause" class="icon-btn" type="button" title="Pause Game (P)" aria-label="Pause Game">⏸</button>
+      </div>
+    </header>
+
+    <!-- Main Canvas Stage -->
+    <main id="stage-container">
+      <canvas id="gameCanvas" width="1280" height="720" aria-label="Chain Swing Game Canvas"></canvas>
+
+      <!-- Contextual Control Prompt -->
+      <div id="context-hint" class="context-hint hidden" aria-live="polite"></div>
+
+      <!-- Toast Feedback Message -->
+      <div id="feedback-banner" class="feedback-banner hidden" aria-live="assertive"></div>
+
+      <!-- ==================== MAIN MENU OVERLAY ==================== -->
+      <section id="screen-menu" class="overlay-screen active" aria-label="Main Menu">
+        <div class="menu-card">
+          <div class="game-badge">G0421 • PHYSICS PLATFORMER</div>
+          <h1 class="game-title">CHAIN SWING</h1>
+          <p class="game-subtitle">Use linked swings, momentum, and timing to cross perilous canyons.</p>
+
+          <div class="menu-actions">
+            <button id="btn-play" class="btn btn-primary" type="button">▶ Play Game</button>
+            <button id="btn-levels" class="btn btn-secondary" type="button">🗺 Level Selection</button>
+            <button id="btn-howto" class="btn btn-secondary" type="button">❓ How to Play</button>
+            <button id="btn-menu-sound" class="btn btn-outline" type="button">🔊 Sound: ON</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== LEVEL SELECTION OVERLAY ==================== -->
+      <section id="screen-levels" class="overlay-screen" aria-label="Level Selection">
+        <div class="panel-card wide-card">
+          <div class="panel-header">
+            <h2>Select Level</h2>
+            <button id="btn-levels-back" class="btn btn-small btn-outline" type="button">← Back</button>
+          </div>
+          <div id="level-grid" class="level-grid"></div>
+        </div>
+      </section>
+
+      <!-- ==================== HOW TO PLAY OVERLAY ==================== -->
+      <section id="screen-howto" class="overlay-screen" aria-label="How to Play">
+        <div class="panel-card wide-card">
+          <div class="panel-header">
+            <h2>How to Play</h2>
+            <button id="btn-howto-back" class="btn btn-small btn-outline" type="button">← Back</button>
+          </div>
+          <div class="howto-grid">
+            <div class="howto-box">
+              <h3>🎯 Objective</h3>
+              <p>Jump off cliff platforms, attach to overhead chain swings, build pendulum momentum, and release at the peak of your swing to transfer between ropes and land on the destination platform.</p>
+            </div>
+            <div class="howto-box">
+              <h3>⌨️ Desktop Controls</h3>
+              <ul class="controls-list">
+                <li><strong>A / D</strong> or <strong>◀ / ▶</strong>: Move / Pump swing</li>
+                <li><strong>Space</strong>: Jump (on ground) / Release (on swing)</li>
+                <li><strong>E</strong>: Attach to nearby swing / Release</li>
+                <li><strong>P</strong>: Pause / Resume</li>
+                <li><strong>R</strong>: Restart current level</li>
+              </ul>
+            </div>
+            <div class="howto-box">
+              <h3>📱 Mobile Controls</h3>
+              <p>Use the on-screen <strong>◀ / ▶</strong> buttons to move and pump momentum, <strong>JUMP</strong> to leap off platforms, and <strong>GRAB / RELEASE</strong> when a glowing swing ring is in range.</p>
+            </div>
+            <div class="howto-box">
+              <h3>⚡ Tips &amp; Scoring</h3>
+              <p>Watch for wind currents (colored chevrons), moving blockers, and pulsing timed barriers. Release near the forward-upward arc for maximum distance and earn bonus points for speed!</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== PAUSE MENU OVERLAY ==================== -->
+      <section id="screen-pause" class="overlay-screen" aria-label="Paused">
+        <div class="panel-card compact-card">
+          <h2>Game Paused</h2>
+          <p id="pause-level-label" class="muted-text">Level 1</p>
+          <div class="menu-actions">
+            <button id="btn-resume" class="btn btn-primary" type="button">▶ Resume</button>
+            <button id="btn-pause-restart" class="btn btn-secondary" type="button">↻ Restart Level</button>
+            <button id="btn-pause-menu" class="btn btn-outline" type="button">🏠 Main Menu</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== LEVEL COMPLETE OVERLAY ==================== -->
+      <section id="screen-complete" class="overlay-screen" aria-label="Level Completed">
+        <div class="panel-card compact-card">
+          <div class="status-pill success-pill">STAGE CLEARED!</div>
+          <h2 id="complete-title">Level Completed!</h2>
+          <div class="stats-grid">
+            <div class="stat-item">
+              <span class="stat-label">Score Earned</span>
+              <span id="complete-score" class="stat-value">0</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">Time Taken</span>
+              <span id="complete-time" class="stat-value">0.0s</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">Total Score</span>
+              <span id="complete-total" class="stat-value">0</span>
+            </div>
+          </div>
+          <div class="menu-actions">
+            <button id="btn-next-level" class="btn btn-primary" type="button">Next Level ➡</button>
+            <button id="btn-complete-replay" class="btn btn-secondary" type="button">↻ Replay</button>
+            <button id="btn-complete-menu" class="btn btn-outline" type="button">🏠 Main Menu</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== GAME OVER OVERLAY ==================== -->
+      <section id="screen-gameover" class="overlay-screen" aria-label="Game Over">
+        <div class="panel-card compact-card">
+          <div class="status-pill danger-pill">WIPEOUT!</div>
+          <h2>Game Over</h2>
+          <p id="gameover-reason" class="muted-text">You fell into the canyon!</p>
+          <div class="menu-actions">
+            <button id="btn-retry" class="btn btn-primary" type="button">↻ Retry Level</button>
+            <button id="btn-gameover-menu" class="btn btn-outline" type="button">🏠 Main Menu</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== FINAL VICTORY OVERLAY ==================== -->
+      <section id="screen-victory" class="overlay-screen" aria-label="Final Victory">
+        <div class="panel-card victory-card">
+          <div class="status-pill victory-pill">🏆 CHAMPION</div>
+          <h2>CONGRATULATIONS!<br />YOU MASTERED THE CHAIN SWING!</h2>
+          <p class="victory-sub">All Four Levels Completed!</p>
+          <div class="stats-grid">
+            <div class="stat-item">
+              <span class="stat-label">Final Score</span>
+              <span id="victory-score" class="stat-value">0</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">Level 4 Time</span>
+              <span id="victory-time" class="stat-value">0.0s</span>
+            </div>
+          </div>
+          <div class="menu-actions">
+            <button id="btn-play-again" class="btn btn-primary" type="button">🔄 Play Again</button>
+            <button id="btn-victory-levels" class="btn btn-secondary" type="button">🗺 Level Select</button>
+            <button id="btn-victory-menu" class="btn btn-outline" type="button">🏠 Main Menu</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Mobile Touch Controls Bar (Shown during gameplay on touch/small screens or toggleable) -->
+    <footer id="mobile-controls" class="mobile-controls hidden" aria-label="Touch Controls">
+      <div class="touch-group touch-left-group">
+        <button id="touch-left" class="touch-btn dir-btn" type="button" aria-label="Move Left">◀</button>
+        <button id="touch-right" class="touch-btn dir-btn" type="button" aria-label="Move Right">▶</button>
+      </div>
+      <div class="touch-group touch-right-group">
+        <button id="touch-jump" class="touch-btn action-jump" type="button" aria-label="Jump">JUMP</button>
+        <button id="touch-grab" class="touch-btn action-grab" type="button" aria-label="Grab or Release">GRAB</button>
+        <button id="touch-pause" class="touch-btn action-pause" type="button" aria-label="Pause">⏸</button>
+      </div>
+    </footer>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
