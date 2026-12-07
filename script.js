@@ -43,6 +43,18 @@ const PHYSICS = {
 };
 
 const STORAGE_KEY = "chain_swing_g0421_save_v1";
+const POWERUP_DURATIONS = {
+  shield: 8,
+  booster: 10,
+  slowmo: 7
+};
+const ACHIEVEMENTS = {
+  firstSwing: { title: "First Swing", description: "Attach to your first chain." },
+  coinCollector: { title: "Coin Collector", description: "Collect 10 coins." },
+  perfectLanding: { title: "Perfect Landing", description: "Land safely with a gentle touchdown." },
+  levelMaster: { title: "Level Master", description: "Complete a level." },
+  adventureChampion: { title: "Adventure Champion", description: "Complete all four levels." }
+};
 
 /* ==========================================================================
    2. SOUND MANAGER (Complete Web Audio Music + SFX Engine, Zero External Assets)
@@ -565,6 +577,22 @@ const SoundManager = {
     this.playCoin();
   },
 
+  playPowerup() {
+    this.playTone({ freq: 520, endFreq: 1040, duration: 0.16, type: "sine", volume: 0.18 });
+    this.playTone({ freq: 780, endFreq: 1560, duration: 0.2, type: "triangle", volume: 0.12, delay: 0.07 });
+  },
+
+  playShieldBlock() {
+    this.playTone({ freq: 420, endFreq: 920, duration: 0.11, type: "triangle", volume: 0.15 });
+    this.playTone({ freq: 1180, endFreq: 700, duration: 0.13, type: "sine", volume: 0.1, delay: 0.025 });
+  },
+
+  playAchievement() {
+    [659.25, 830.61, 987.77].forEach((freq, index) => {
+      this.playTone({ freq, duration: 0.12, type: "triangle", volume: 0.17, delay: index * 0.075 });
+    });
+  },
+
   playLand() {
     this.playTone({ freq: 145, endFreq: 62, duration: 0.1, type: "triangle", volume: 0.18 });
     this.playNoise({ filterType: "lowpass", freq: 520, duration: 0.06, volume: 0.08 });
@@ -661,7 +689,17 @@ const LEVEL_CONFIGS = [
       { id: "l1_s1", x: 485, y: 150, length: 220, grabRadius: 160 },
       { id: "l1_s2", x: 795, y: 150, length: 220, grabRadius: 160 }
     ],
+    collectibles: [
+      { id: "l1_coin_1", type: "coin", x: 345, y: 416 },
+      { id: "l1_coin_2", type: "coin", x: 570, y: 382 },
+      { id: "l1_star", type: "star", x: 805, y: 368 },
+      { id: "l1_gem", type: "gem", x: 925, y: 416 },
+      { id: "l1_shield", type: "shield", x: 420, y: 302 },
+      { id: "l1_booster", type: "booster", x: 665, y: 292 },
+      { id: "l1_slowmo", type: "slowmo", x: 865, y: 288 }
+    ],
     obstacles: [],
+    rotatingObstacles: [],
     barriers: [],
     windZones: []
   },
@@ -703,6 +741,18 @@ const LEVEL_CONFIGS = [
       { id: "l2_o2", baseX: 1030, baseY: 285, w: 70, h: 34, moveAxis: "x", amplitude: 95, speed: 2.2, phase: 1.6 },
       { id: "l2_o3", baseX: 1390, baseY: 350, w: 64, h: 32, moveAxis: "x", amplitude: 70, speed: 2.0, phase: 0.9 }
     ],
+    collectibles: [
+      { id: "l2_coin_1", type: "coin", x: 365, y: 415 },
+      { id: "l2_coin_2", type: "coin", x: 750, y: 386 },
+      { id: "l2_star", type: "star", x: 1120, y: 378 },
+      { id: "l2_gem", type: "gem", x: 1450, y: 412 },
+      { id: "l2_shield", type: "shield", x: 520, y: 286 },
+      { id: "l2_booster", type: "booster", x: 1010, y: 228 },
+      { id: "l2_slowmo", type: "slowmo", x: 1320, y: 274 }
+    ],
+    rotatingObstacles: [
+      { id: "l2_rotor_1", x: 900, y: 320, radius: 25, speed: 1.5, phase: 0.4 }
+    ],
     barriers: [],
     windZones: []
   },
@@ -733,6 +783,7 @@ const LEVEL_CONFIGS = [
     platforms: [
       { id: "l3_start", x: 40, y: 500, w: 230, h: 220, type: "solid" },
       { id: "l3_float1", x: 680, y: 390, w: 185, h: 32, type: "floating" },
+      { id: "l3_vanish1", x: 1190, y: 445, w: 150, h: 26, type: "disappearing" },
       { id: "l3_float2", baseX: 1610, baseY: 435, w: 185, h: 30, type: "moving", moveAxis: "x", amplitude: 70, speed: 1.45, phase: 0 },
       { id: "l3_end", x: 2110, y: 375, w: 230, h: 345, type: "goal" }
     ],
@@ -743,6 +794,18 @@ const LEVEL_CONFIGS = [
       { id: "l3_s4", x: 1920, y: 120, length: 220, grabRadius: 152 }
     ],
     obstacles: [],
+    collectibles: [
+      { id: "l3_coin_1", type: "coin", x: 500, y: 368 },
+      { id: "l3_coin_2", type: "coin", x: 940, y: 338 },
+      { id: "l3_star", type: "star", x: 1480, y: 345 },
+      { id: "l3_gem", type: "gem", x: 1900, y: 345 },
+      { id: "l3_shield", type: "shield", x: 720, y: 306 },
+      { id: "l3_booster", type: "booster", x: 1260, y: 250 },
+      { id: "l3_slowmo", type: "slowmo", x: 1770, y: 292 }
+    ],
+    rotatingObstacles: [
+      { id: "l3_rotor_1", x: 1330, y: 332, radius: 27, speed: 1.8, phase: 1.2 }
+    ],
     barriers: [],
     windZones: [
       { id: "l3_w1", x: 860, y: 80, w: 420, h: 520, windX: 280, windY: -85, label: "TAILWIND" },
@@ -776,6 +839,7 @@ const LEVEL_CONFIGS = [
     platforms: [
       { id: "l4_start", x: 40, y: 490, w: 220, h: 230, type: "solid" },
       { id: "l4_float1", baseX: 1090, baseY: 435, w: 165, h: 30, type: "moving", moveAxis: "y", amplitude: 45, speed: 1.5, phase: 0 },
+      { id: "l4_vanish1", x: 2070, y: 460, w: 150, h: 26, type: "disappearing" },
       { id: "l4_end", x: 2545, y: 430, w: 325, h: 290, type: "goal" }
     ],
     swings: [
@@ -788,6 +852,19 @@ const LEVEL_CONFIGS = [
     obstacles: [
       { id: "l4_o1", baseX: 595, baseY: 310, w: 64, h: 34, moveAxis: "x", amplitude: 80, speed: 2.15, phase: 0.3 },
       { id: "l4_o2", baseX: 1625, baseY: 280, w: 66, h: 34, moveAxis: "y", amplitude: 90, speed: 2.2, phase: 1.0 }
+    ],
+    collectibles: [
+      { id: "l4_coin_1", type: "coin", x: 340, y: 420 },
+      { id: "l4_coin_2", type: "coin", x: 875, y: 335 },
+      { id: "l4_star", type: "star", x: 1460, y: 344 },
+      { id: "l4_gem", type: "gem", x: 2350, y: 346 },
+      { id: "l4_shield", type: "shield", x: 690, y: 270 },
+      { id: "l4_booster", type: "booster", x: 1760, y: 225 },
+      { id: "l4_slowmo", type: "slowmo", x: 2220, y: 250 }
+    ],
+    rotatingObstacles: [
+      { id: "l4_rotor_1", x: 1295, y: 330, radius: 28, speed: 2.1, phase: 0.7 },
+      { id: "l4_rotor_2", x: 2150, y: 310, radius: 25, speed: 2.4, phase: 1.7 }
     ],
     barriers: [
       { id: "l4_b1", x: 965, y: 175, w: 24, h: 255, cycleDuration: 3.6, activeRatio: 0.38, phase: 0.2 },
@@ -812,6 +889,9 @@ const gameState = {
   bestScores: {},
   totalScore: 0,
   levelScore: 0,
+  levelCoins: 0,
+  totalCoins: 0,
+  achievements: {},
   timer: 0,
   worldTime: 0,
   cameraX: 0,
@@ -849,14 +929,18 @@ const gameState = {
     poseFall: 0,
     poseSwing: 0,
     trailTimer: 0,
+    shieldHitCooldown: 0,
     blinkTimer: 2.5
   },
 
   swings: [],
   platforms: [],
   obstacles: [],
+  rotatingObstacles: [],
   barriers: [],
   windZones: [],
+  collectibles: [],
+  powerups: { shield: 0, booster: 0, slowmo: 0 },
   particles: [],
   playerTrail: [],
   popups: [],
@@ -884,10 +968,12 @@ function cacheDomElements() {
   dom.hud = document.getElementById("hud");
   dom.hudLevel = document.getElementById("hud-level");
   dom.hudScore = document.getElementById("hud-score");
+  dom.hudCoins = document.getElementById("hud-coins");
   dom.hudTimer = document.getElementById("hud-timer");
   dom.hudLevelName = document.getElementById("hud-level-name");
   dom.hudProgressPct = document.getElementById("hud-progress-pct");
   dom.hudProgressFill = document.getElementById("hud-progress-fill");
+  dom.hudPowerups = document.getElementById("hud-powerups");
   dom.hudSwingStatus = document.getElementById("hud-swing-status");
 
   dom.btnHudAudio = document.getElementById("btn-hud-audio");
@@ -937,6 +1023,7 @@ function cacheDomElements() {
 
   dom.contextHint = document.getElementById("context-hint");
   dom.feedbackBanner = document.getElementById("feedback-banner");
+  dom.achievementNotice = document.getElementById("achievement-notification");
 
   dom.screens = {
     menu: document.getElementById("screen-menu"),
@@ -1001,6 +1088,12 @@ function loadSavedProgress() {
     if (data.bestScores && typeof data.bestScores === "object") {
       gameState.bestScores = data.bestScores;
     }
+    if (typeof data.totalCoins === "number") {
+      gameState.totalCoins = Math.max(0, Math.floor(data.totalCoins));
+    }
+    if (data.achievements && typeof data.achievements === "object") {
+      gameState.achievements = data.achievements;
+    }
     if (typeof data.soundEnabled === "boolean") {
       gameState.soundEnabled = data.soundEnabled;
     }
@@ -1039,6 +1132,8 @@ function saveProgress() {
         unlockedLevel: gameState.unlockedLevel,
         completedLevels: gameState.completedLevels,
         bestScores: gameState.bestScores,
+        totalCoins: gameState.totalCoins,
+        achievements: gameState.achievements,
         soundEnabled: gameState.soundEnabled,
         musicEnabled: gameState.musicEnabled,
         sfxEnabled: gameState.sfxEnabled,
@@ -1138,6 +1233,8 @@ function updateSoundButtons() {
 }
 
 let feedbackTimerId = null;
+let achievementQueue = [];
+let achievementTimerId = null;
 function showFeedbackBanner(text, type = "good") {
   dom.feedbackBanner.textContent = text;
   dom.feedbackBanner.className = `feedback-banner ${type}`;
@@ -1145,6 +1242,33 @@ function showFeedbackBanner(text, type = "good") {
   feedbackTimerId = setTimeout(() => {
     dom.feedbackBanner.classList.add("hidden");
   }, 1800);
+}
+
+function showNextAchievementNotice() {
+  if (!dom.achievementNotice || achievementQueue.length === 0) {
+    achievementTimerId = null;
+    return;
+  }
+
+  const achievement = achievementQueue.shift();
+  dom.achievementNotice.textContent = `🏅 Achievement Unlocked — ${achievement.title}`;
+  dom.achievementNotice.classList.remove("hidden");
+  dom.achievementNotice.classList.add("visible");
+  achievementTimerId = setTimeout(() => {
+    dom.achievementNotice.classList.remove("visible");
+    dom.achievementNotice.classList.add("hidden");
+    achievementTimerId = setTimeout(showNextAchievementNotice, 240);
+  }, 2600);
+}
+
+function unlockAchievement(id) {
+  if (gameState.achievements[id] || !ACHIEVEMENTS[id]) return;
+
+  gameState.achievements[id] = true;
+  saveProgress();
+  SoundManager.playAchievement();
+  achievementQueue.push(ACHIEVEMENTS[id]);
+  if (!achievementTimerId) showNextAchievementNotice();
 }
 
 function renderLevelSelection() {
@@ -1199,6 +1323,7 @@ function loadLevel(levelIndex) {
   const cfg = getCurrentConfig();
 
   gameState.levelScore = 0;
+  gameState.levelCoins = 0;
   gameState.timer = 0;
   gameState.worldTime = 0;
   gameState.cameraX = 0;
@@ -1215,7 +1340,9 @@ function loadLevel(levelIndex) {
     prevX: p.baseX !== undefined ? p.baseX : p.x,
     prevY: p.baseY !== undefined ? p.baseY : p.y,
     dx: 0,
-    dy: 0
+    dy: 0,
+    disappearState: p.type === "disappearing" ? "solid" : null,
+    disappearTimer: 0
   }));
 
   // Initialize swings
@@ -1233,6 +1360,14 @@ function loadLevel(levelIndex) {
     x: o.baseX,
     y: o.baseY
   }));
+  gameState.rotatingObstacles = (cfg.rotatingObstacles || []).map((o) => ({ ...o }));
+  gameState.collectibles = (cfg.collectibles || []).map((item, index) => ({
+    ...item,
+    radius: item.radius || 14,
+    bobPhase: index * 1.37,
+    collected: false
+  }));
+  gameState.powerups = { shield: 0, booster: 0, slowmo: 0 };
 
   // Initialize timed barriers
   gameState.barriers = cfg.barriers.map((b) => ({
@@ -1282,6 +1417,7 @@ function loadLevel(levelIndex) {
   p.poseFall = 0;
   p.poseSwing = 0;
   p.trailTimer = 0;
+  p.shieldHitCooldown = 0;
 
   // Reset transient inputs
   inputState.jumpPressed = false;
@@ -1309,8 +1445,10 @@ function restartCurrentLevel() {
 
 function awardScore(points, label = "", worldX = null, worldY = null) {
   if (points <= 0) return;
-  gameState.levelScore += points;
-  gameState.totalScore += points;
+  const boosted = gameState.powerups.booster > 0;
+  const awardedPoints = Math.round(points * (boosted ? 2 : 1));
+  gameState.levelScore += awardedPoints;
+  gameState.totalScore += awardedPoints;
   if (label && label !== "Attached!") {
     SoundManager.playReward();
   }
@@ -1318,11 +1456,67 @@ function awardScore(points, label = "", worldX = null, worldY = null) {
     gameState.popups.push({
       x: worldX,
       y: worldY - 26,
-      text: `+${points} ${label}`,
+      text: `+${awardedPoints} ${label}${boosted ? " ×2" : ""}`,
       life: 1.05,
       maxLife: 1.05
     });
   }
+}
+
+function updatePowerupTimers(dt) {
+  for (const id of Object.keys(gameState.powerups)) {
+    gameState.powerups[id] = Math.max(0, gameState.powerups[id] - dt);
+  }
+  gameState.player.shieldHitCooldown = Math.max(0, (gameState.player.shieldHitCooldown || 0) - dt);
+}
+
+function checkCollectibleCollisions() {
+  const p = gameState.player;
+  for (const item of gameState.collectibles) {
+    if (item.collected || Math.hypot(p.x - item.x, p.y - item.y) > p.radius + item.radius + 5) continue;
+
+    item.collected = true;
+    const powerup = Object.prototype.hasOwnProperty.call(POWERUP_DURATIONS, item.type);
+    const points = item.type === "coin" ? 100 : item.type === "star" ? 250 : item.type === "gem" ? 500 : 150;
+    const labels = {
+      coin: "Coin",
+      star: "Star",
+      gem: "Gem",
+      shield: "Shield",
+      booster: "Score Boost",
+      slowmo: "Slow Motion"
+    };
+
+    if (item.type === "coin") {
+      gameState.levelCoins += 1;
+      gameState.totalCoins += 1;
+      if (gameState.totalCoins >= 10) unlockAchievement("coinCollector");
+      saveProgress();
+    }
+
+    awardScore(points, labels[item.type] || "Reward", item.x, item.y);
+    const color = item.type === "coin" ? "#fbbf24" : item.type === "star" ? "#fde68a" : "#c084fc";
+    spawnParticles(item.x, item.y, color, 12, 125);
+
+    if (powerup) {
+      gameState.powerups[item.type] = Math.max(gameState.powerups[item.type], POWERUP_DURATIONS[item.type]);
+      SoundManager.playPowerup();
+      showFeedbackBanner(`${labels[item.type]} active!`, "good");
+    }
+  }
+}
+
+function blockHazardWithShield(x, y) {
+  const p = gameState.player;
+  if (gameState.powerups.shield <= 0) return false;
+
+  if (p.shieldHitCooldown <= 0) {
+    p.shieldHitCooldown = 0.32;
+    spawnSwingSparks(x, y, "#7dd3fc");
+    SoundManager.playShieldBlock();
+    showFeedbackBanner("Shield absorbed the hit!", "good");
+  }
+  return true;
 }
 
 function spawnParticles(x, y, color, count = 10, speed = 150) {
@@ -1768,6 +1962,7 @@ function findNearestSwingAnchor() {
 
 function attachToSwing(swing) {
   const p = gameState.player;
+  unlockAchievement("firstSwing");
   p.attachedSwing = swing;
   p.grounded = false;
   p.onPlatform = null;
@@ -2015,19 +2210,20 @@ function simulatePendulum(dt, wind) {
 }
 
 function updateSwingsAndWorld(dt) {
-  gameState.worldTime += dt;
+  const worldDt = dt * (gameState.powerups.slowmo > 0 ? 0.48 : 1);
+  gameState.worldTime += worldDt;
 
   // Update swing cooldowns & idle pendulum sway
   for (const swing of gameState.swings) {
     if (swing.cooldown > 0) {
-      swing.cooldown = Math.max(0, swing.cooldown - dt);
+      swing.cooldown = Math.max(0, swing.cooldown - worldDt);
     }
     if (gameState.player.attachedSwing !== swing) {
       // Gentle damped pendulum return
       const angAccel = -(PHYSICS.GRAVITY / swing.length) * Math.sin(swing.idleAngle);
-      swing.idleAngVel += angAccel * dt;
-      swing.idleAngVel *= Math.exp(-1.8 * dt);
-      swing.idleAngle += swing.idleAngVel * dt;
+      swing.idleAngVel += angAccel * worldDt;
+      swing.idleAngVel *= Math.exp(-1.8 * worldDt);
+      swing.idleAngle += swing.idleAngVel * worldDt;
     }
   }
 
@@ -2035,6 +2231,20 @@ function updateSwingsAndWorld(dt) {
   for (const plat of gameState.platforms) {
     plat.prevX = plat.x;
     plat.prevY = plat.y;
+    if (plat.type === "disappearing") {
+      if (plat.disappearState === "crumbling") {
+        plat.disappearTimer -= worldDt;
+        if (plat.disappearTimer <= 0) {
+          plat.disappearState = "hidden";
+          plat.disappearTimer = 1.6;
+        }
+      } else if (plat.disappearState === "hidden") {
+        plat.disappearTimer -= worldDt;
+        if (plat.disappearTimer <= 0) {
+          plat.disappearState = "solid";
+        }
+      }
+    }
     if (plat.type === "moving") {
       const offset = Math.sin(gameState.worldTime * plat.speed + (plat.phase || 0)) * plat.amplitude;
       if (plat.moveAxis === "x") plat.x = plat.baseX + offset;
@@ -2050,8 +2260,8 @@ function updateSwingsAndWorld(dt) {
   for (const streak of gameState.windStreaks) {
     const wz = gameState.windZones.find((z) => z.id === streak.zoneId);
     if (!wz) continue;
-    streak.x += wz.windX * 0.9 * streak.speedScale * dt;
-    streak.y += wz.windY * 0.9 * streak.speedScale * dt;
+    streak.x += wz.windX * 0.9 * streak.speedScale * worldDt;
+    streak.y += wz.windY * 0.9 * streak.speedScale * worldDt;
 
     if (streak.x > wz.x + wz.w) streak.x -= wz.w;
     if (streak.x < wz.x) streak.x += wz.w;
@@ -2111,6 +2321,7 @@ function resolvePlatformCollisions() {
   if (p.attachedSwing) {
     // Allow touching/landing only when unattached; if grazing a platform while swinging, prevent clipping inside solid floor
     for (const plat of gameState.platforms) {
+      if (plat.disappearState === "hidden") continue;
       if (circleIntersectsRect(p.x, p.y, p.radius, plat.x, plat.y, plat.w, plat.h)) {
         if (p.y < plat.y + 14 && p.vy > 0) {
           p.y = plat.y - p.radius;
@@ -2128,6 +2339,7 @@ function resolvePlatformCollisions() {
   p.onPlatform = null;
 
   for (const plat of gameState.platforms) {
+    if (plat.disappearState === "hidden") continue;
     if (!circleIntersectsRect(p.x, p.y, p.radius, plat.x, plat.y, plat.w, plat.h)) {
       continue;
     }
@@ -2140,6 +2352,7 @@ function resolvePlatformCollisions() {
     const minOverlap = Math.min(overlapTop, overlapBottom, overlapLeft, overlapRight);
 
     if (minOverlap === overlapTop && p.vy >= -40) {
+      const impactSpeed = Math.max(0, p.vy);
       p.y = plat.y - p.radius;
       if (!wasGrounded && p.vy > 180) {
         SoundManager.playLand();
@@ -2149,6 +2362,15 @@ function resolvePlatformCollisions() {
       p.vy = 0;
       p.grounded = true;
       p.onPlatform = plat;
+
+      if (!wasGrounded && impactSpeed > 0 && impactSpeed <= 170) {
+        unlockAchievement("perfectLanding");
+      }
+
+      if (plat.type === "disappearing" && plat.disappearState === "solid") {
+        plat.disappearState = "crumbling";
+        plat.disappearTimer = 0.95;
+      }
 
       // Score safe landing on new platforms
       if (!p.visitedPlatforms.has(plat.id)) {
@@ -2182,8 +2404,10 @@ function checkObstacleCollisions() {
   // Check moving blockers (slightly forgiving inner hitbox)
   for (const obs of gameState.obstacles) {
     if (circleIntersectsRect(p.x, p.y, p.radius - 3, obs.x, obs.y, obs.w, obs.h)) {
-      triggerGameOver("Hit a moving canyon blocker!");
-      return;
+      if (!blockHazardWithShield(p.x, p.y)) {
+        triggerGameOver("Hit a moving canyon blocker!");
+        return;
+      }
     }
     if (!p.dodgedObstacles.has(obs.id) && p.x > obs.x + obs.w + 25) {
       p.dodgedObstacles.add(obs.id);
@@ -2194,12 +2418,23 @@ function checkObstacleCollisions() {
   // Check active timed barriers
   for (const bar of gameState.barriers) {
     if (bar.state === "active" && circleIntersectsRect(p.x, p.y, p.radius - 3, bar.x, bar.y, bar.w, bar.h)) {
-      triggerGameOver("Struck by an active energy barrier!");
-      return;
+      if (!blockHazardWithShield(p.x, p.y)) {
+        triggerGameOver("Struck by an active energy barrier!");
+        return;
+      }
     }
     if (!p.dodgedObstacles.has(bar.id) && p.x > bar.x + bar.w + 25) {
       p.dodgedObstacles.add(bar.id);
       awardScore(125, "Barrier Passed!", p.x, p.y);
+    }
+  }
+
+  for (const obs of gameState.rotatingObstacles) {
+    if (Math.hypot(p.x - obs.x, p.y - obs.y) < obs.radius + p.radius * 0.65) {
+      if (!blockHazardWithShield(p.x, p.y)) {
+        triggerGameOver("Struck by a rotating blade!");
+        return;
+      }
     }
   }
 
@@ -2230,6 +2465,10 @@ function completeLevel() {
   }
 
   saveProgress();
+  unlockAchievement("levelMaster");
+  if (LEVEL_CONFIGS.every((level) => gameState.completedLevels[level.id])) {
+    unlockAchievement("adventureChampion");
+  }
   updateHUD();
 
   if (cfg.id === LEVEL_CONFIGS.length) {
@@ -2331,7 +2570,24 @@ function updateHUD() {
   dom.hudLevel.textContent = `${cfg.id} / ${LEVEL_CONFIGS.length}`;
   dom.hudLevelName.textContent = `Level ${cfg.id}: ${cfg.name}`;
   dom.hudScore.textContent = `${gameState.totalScore}`;
+  dom.hudCoins.textContent = `${gameState.levelCoins}`;
   dom.hudTimer.textContent = cfg.id === 1 ? "No Limit" : `${gameState.timer.toFixed(1)}s`;
+
+  const powerupMeta = {
+    shield: { icon: "⬡", label: "Shield", className: "powerup-shield" },
+    booster: { icon: "2×", label: "Score", className: "powerup-booster" },
+    slowmo: { icon: "◷", label: "Slow", className: "powerup-slowmo" }
+  };
+  const powerupMarkup = Object.entries(gameState.powerups)
+    .filter(([, remaining]) => remaining > 0)
+    .map(([id, remaining]) => {
+      const meta = powerupMeta[id];
+      return `<span class="powerup-chip ${meta.className}" title="${meta.label} active">${meta.icon} ${Math.ceil(remaining)}s</span>`;
+    })
+    .join("");
+  if (dom.hudPowerups.innerHTML !== powerupMarkup) {
+    dom.hudPowerups.innerHTML = powerupMarkup;
+  }
 
   const startX = cfg.spawn.x;
   const goalX = cfg.goal.x;
@@ -2463,12 +2719,16 @@ function renderGame() {
   // 5. Platforms & Trees
   drawPlatforms(ctx, cfg);
 
+  // Collectible rewards and temporary power-ups
+  drawCollectibles(ctx);
+
   // 6. Goal Flag / Portal
   drawGoalMarker(ctx, cfg.goal);
 
   // 7. Timed Barriers & Moving Obstacles
   drawBarriers(ctx);
   drawObstacles(ctx);
+  drawRotatingObstacles(ctx);
 
   // 8. Swing Anchors & Chains
   drawSwings(ctx);
@@ -3151,6 +3411,7 @@ function gameLoop(timestamp) {
     gameState.timer += dt;
 
     updateSwingsAndWorld(dt);
+    updatePowerupTimers(dt);
     updatePlayerMovement(dt);
     applyGravityAndPhysics(dt);
     resolvePlatformCollisions();
@@ -3158,6 +3419,7 @@ function gameLoop(timestamp) {
     updatePlayerTrail(dt);
 
     if (gameState.status === "playing") {
+      checkCollectibleCollisions();
       checkObstacleCollisions();
       updateCamera(dt);
       updateParticlesAndPopups(dt);
