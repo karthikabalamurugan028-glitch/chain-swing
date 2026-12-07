@@ -53,8 +53,21 @@ const ACHIEVEMENTS = {
   coinCollector: { title: "Coin Collector", description: "Collect 10 coins." },
   perfectLanding: { title: "Perfect Landing", description: "Land safely with a gentle touchdown." },
   levelMaster: { title: "Level Master", description: "Complete a level." },
+  bossMaster: { title: "Storm Breaker", description: "Defeat the Storm Warden." },
   adventureChampion: { title: "Adventure Champion", description: "Complete all four levels." }
 };
+const CHARACTER_SKINS = [
+  { id: "explorer", name: "Trailblazer", unlockCoins: 0, suitStart: "#7dd3fc", suitEnd: "#2563eb", scarf: "#fb7185" },
+  { id: "sunrise", name: "Sunrise", unlockCoins: 10, suitStart: "#fde68a", suitEnd: "#ea580c", scarf: "#fb7185" },
+  { id: "glacier", name: "Glacier", unlockCoins: 25, suitStart: "#cffafe", suitEnd: "#0891b2", scarf: "#c084fc" },
+  { id: "shadow", name: "Shadow", unlockCoins: 50, suitStart: "#c4b5fd", suitEnd: "#4c1d95", scarf: "#34d399" }
+];
+const WORLD_CONFIGS = [
+  { name: "Meadow Crossing", region: "The Green Frontier", accent: "#34d399" },
+  { name: "Ember Canyon", region: "The Sunset Wilds", accent: "#fb923c" },
+  { name: "Alpine Reach", region: "The Windward Peaks", accent: "#38bdf8" },
+  { name: "Storm Citadel", region: "The Tempest Realm", accent: "#c084fc" }
+];
 
 /* ==========================================================================
    2. SOUND MANAGER (Complete Web Audio Music + SFX Engine, Zero External Assets)
@@ -587,6 +600,22 @@ const SoundManager = {
     this.playTone({ freq: 1180, endFreq: 700, duration: 0.13, type: "sine", volume: 0.1, delay: 0.025 });
   },
 
+  playPortal() {
+    this.playTone({ freq: 260, endFreq: 740, duration: 0.2, type: "sine", volume: 0.18 });
+    this.playTone({ freq: 920, endFreq: 430, duration: 0.22, type: "triangle", volume: 0.15, delay: 0.035 });
+  },
+
+  playCheckpoint() {
+    this.playTone({ freq: 440, duration: 0.1, type: "triangle", volume: 0.16 });
+    this.playTone({ freq: 660, duration: 0.12, type: "triangle", volume: 0.16, delay: 0.08 });
+    this.playTone({ freq: 880, duration: 0.18, type: "sine", volume: 0.15, delay: 0.16 });
+  },
+
+  playBossHit() {
+    this.playTone({ freq: 180, endFreq: 540, duration: 0.16, type: "sawtooth", volume: 0.16 });
+    this.playTone({ freq: 900, endFreq: 420, duration: 0.18, type: "triangle", volume: 0.14, delay: 0.025 });
+  },
+
   playAchievement() {
     [659.25, 830.61, 987.77].forEach((freq, index) => {
       this.playTone({ freq, duration: 0.12, type: "triangle", volume: 0.17, delay: index * 0.075 });
@@ -605,6 +634,11 @@ const SoundManager = {
 
   playFall() {
     this.playTone({ freq: 520, endFreq: 140, duration: 0.34, type: "sine", volume: 0.18 });
+  },
+
+  playTimeout() {
+    this.playTone({ freq: 440, endFreq: 180, duration: 0.3, type: "triangle", volume: 0.18 });
+    this.playTone({ freq: 330, endFreq: 110, duration: 0.36, type: "sine", volume: 0.15, delay: 0.1 });
   },
 
   playGameOver() {
@@ -692,12 +726,17 @@ const LEVEL_CONFIGS = [
     collectibles: [
       { id: "l1_coin_1", type: "coin", x: 345, y: 416 },
       { id: "l1_coin_2", type: "coin", x: 570, y: 382 },
+      { id: "l1_coin_3", type: "coin", x: 1005, y: 416 },
       { id: "l1_star", type: "star", x: 805, y: 368 },
       { id: "l1_gem", type: "gem", x: 925, y: 416 },
       { id: "l1_shield", type: "shield", x: 420, y: 302 },
       { id: "l1_booster", type: "booster", x: 665, y: 292 },
       { id: "l1_slowmo", type: "slowmo", x: 865, y: 288 }
     ],
+    checkpoints: [{ id: "l1_checkpoint_1", x: 790, y: 370 }],
+    portals: [],
+    secretAreas: [],
+    weather: { type: "clear", intensity: 0 },
     obstacles: [],
     rotatingObstacles: [],
     barriers: [],
@@ -744,12 +783,20 @@ const LEVEL_CONFIGS = [
     collectibles: [
       { id: "l2_coin_1", type: "coin", x: 365, y: 415 },
       { id: "l2_coin_2", type: "coin", x: 750, y: 386 },
+      { id: "l2_coin_3", type: "coin", x: 1460, y: 414 },
       { id: "l2_star", type: "star", x: 1120, y: 378 },
       { id: "l2_gem", type: "gem", x: 1450, y: 412 },
       { id: "l2_shield", type: "shield", x: 520, y: 286 },
       { id: "l2_booster", type: "booster", x: 1010, y: 228 },
       { id: "l2_slowmo", type: "slowmo", x: 1320, y: 274 }
     ],
+    checkpoints: [{ id: "l2_checkpoint_1", x: 900, y: 390 }],
+    portals: [
+      { id: "l2_portal_a", x: 570, y: 365, to: { x: 1195, y: 390 }, color: "#38bdf8" },
+      { id: "l2_portal_b", x: 1195, y: 390, to: { x: 570, y: 365 }, color: "#c084fc" }
+    ],
+    secretAreas: [],
+    weather: { type: "rain", intensity: 0.48 },
     rotatingObstacles: [
       { id: "l2_rotor_1", x: 900, y: 320, radius: 25, speed: 1.5, phase: 0.4 }
     ],
@@ -784,6 +831,7 @@ const LEVEL_CONFIGS = [
       { id: "l3_start", x: 40, y: 500, w: 230, h: 220, type: "solid" },
       { id: "l3_float1", x: 680, y: 390, w: 185, h: 32, type: "floating" },
       { id: "l3_vanish1", x: 1190, y: 445, w: 150, h: 26, type: "disappearing" },
+      { id: "l3_secret_platform", x: 1140, y: 575, w: 200, h: 24, type: "secret" },
       { id: "l3_float2", baseX: 1610, baseY: 435, w: 185, h: 30, type: "moving", moveAxis: "x", amplitude: 70, speed: 1.45, phase: 0 },
       { id: "l3_end", x: 2110, y: 375, w: 230, h: 345, type: "goal" }
     ],
@@ -797,12 +845,23 @@ const LEVEL_CONFIGS = [
     collectibles: [
       { id: "l3_coin_1", type: "coin", x: 500, y: 368 },
       { id: "l3_coin_2", type: "coin", x: 940, y: 338 },
+      { id: "l3_coin_3", type: "coin", x: 2055, y: 338 },
       { id: "l3_star", type: "star", x: 1480, y: 345 },
       { id: "l3_gem", type: "gem", x: 1900, y: 345 },
       { id: "l3_shield", type: "shield", x: 720, y: 306 },
       { id: "l3_booster", type: "booster", x: 1260, y: 250 },
-      { id: "l3_slowmo", type: "slowmo", x: 1770, y: 292 }
+      { id: "l3_slowmo", type: "slowmo", x: 1770, y: 292 },
+      { id: "l3_secret_gem", type: "gem", x: 1240, y: 548, hidden: true }
     ],
+    checkpoints: [{ id: "l3_checkpoint_1", x: 1280, y: 410 }],
+    portals: [
+      { id: "l3_portal_a", x: 925, y: 355, to: { x: 1820, y: 365 }, color: "#34d399" },
+      { id: "l3_portal_b", x: 1820, y: 365, to: { x: 925, y: 355 }, color: "#38bdf8" }
+    ],
+    secretAreas: [
+      { id: "l3_secret", x: 1110, y: 515, w: 270, h: 130, platformId: "l3_secret_platform", rewardId: "l3_secret_gem" }
+    ],
+    weather: { type: "fog", intensity: 0.24 },
     rotatingObstacles: [
       { id: "l3_rotor_1", x: 1330, y: 332, radius: 27, speed: 1.8, phase: 1.2 }
     ],
@@ -840,6 +899,7 @@ const LEVEL_CONFIGS = [
       { id: "l4_start", x: 40, y: 490, w: 220, h: 230, type: "solid" },
       { id: "l4_float1", baseX: 1090, baseY: 435, w: 165, h: 30, type: "moving", moveAxis: "y", amplitude: 45, speed: 1.5, phase: 0 },
       { id: "l4_vanish1", x: 2070, y: 460, w: 150, h: 26, type: "disappearing" },
+      { id: "l4_secret_platform", x: 2015, y: 575, w: 200, h: 24, type: "secret" },
       { id: "l4_end", x: 2545, y: 430, w: 325, h: 290, type: "goal" }
     ],
     swings: [
@@ -856,12 +916,24 @@ const LEVEL_CONFIGS = [
     collectibles: [
       { id: "l4_coin_1", type: "coin", x: 340, y: 420 },
       { id: "l4_coin_2", type: "coin", x: 875, y: 335 },
+      { id: "l4_coin_3", type: "coin", x: 2495, y: 405 },
       { id: "l4_star", type: "star", x: 1460, y: 344 },
       { id: "l4_gem", type: "gem", x: 2350, y: 346 },
       { id: "l4_shield", type: "shield", x: 690, y: 270 },
       { id: "l4_booster", type: "booster", x: 1760, y: 225 },
-      { id: "l4_slowmo", type: "slowmo", x: 2220, y: 250 }
+      { id: "l4_slowmo", type: "slowmo", x: 2220, y: 250 },
+      { id: "l4_secret_gem", type: "gem", x: 2120, y: 535, hidden: true }
     ],
+    checkpoints: [{ id: "l4_checkpoint_1", x: 1830, y: 385 }],
+    portals: [
+      { id: "l4_portal_a", x: 1300, y: 370, to: { x: 2210, y: 330 }, color: "#38bdf8" },
+      { id: "l4_portal_b", x: 2210, y: 330, to: { x: 1300, y: 370 }, color: "#fb7185" }
+    ],
+    secretAreas: [
+      { id: "l4_secret", x: 1985, y: 510, w: 260, h: 135, platformId: "l4_secret_platform", rewardId: "l4_secret_gem" }
+    ],
+    weather: { type: "storm", intensity: 0.72 },
+    boss: { id: "storm_warden", name: "Storm Warden", x: 2440, y: 340, radius: 48, health: 3, cycleDuration: 4.2, phase: 0.8 },
     rotatingObstacles: [
       { id: "l4_rotor_1", x: 1295, y: 330, radius: 28, speed: 2.1, phase: 0.7 },
       { id: "l4_rotor_2", x: 2150, y: 310, radius: 25, speed: 2.4, phase: 1.7 }
@@ -887,11 +959,16 @@ const gameState = {
   unlockedLevel: 1,
   completedLevels: {},
   bestScores: {},
+  bestTimes: {},
   totalScore: 0,
   levelScore: 0,
   levelCoins: 0,
   totalCoins: 0,
   achievements: {},
+  selectedSkin: "explorer",
+  timeTrialMode: false,
+  windChallengesEnabled: true,
+  checkpoint: null,
   timer: 0,
   worldTime: 0,
   cameraX: 0,
@@ -905,6 +982,8 @@ const gameState = {
   player: {
     x: 140,
     y: 452,
+    previousX: 140,
+    previousY: 452,
     vx: 0,
     vy: 0,
     radius: PHYSICS.PLAYER_RADIUS,
@@ -940,6 +1019,11 @@ const gameState = {
   barriers: [],
   windZones: [],
   collectibles: [],
+  portals: [],
+  portalCooldown: 0,
+  secretAreas: [],
+  weather: { type: "clear", intensity: 0 },
+  boss: null,
   powerups: { shield: 0, booster: 0, slowmo: 0 },
   particles: [],
   playerTrail: [],
@@ -1030,30 +1114,48 @@ function cacheDomElements() {
     levels: document.getElementById("screen-levels"),
     howto: document.getElementById("screen-howto"),
     settings: document.getElementById("screen-settings"),
+    worldMap: document.getElementById("screen-world-map"),
+    customize: document.getElementById("screen-customize"),
     paused: document.getElementById("screen-pause"),
+    bossComplete: document.getElementById("screen-boss-complete"),
     levelComplete: document.getElementById("screen-complete"),
     gameover: document.getElementById("screen-gameover"),
     victory: document.getElementById("screen-victory")
   };
 
   dom.levelGrid = document.getElementById("level-grid");
+  dom.worldGrid = document.getElementById("world-grid");
+  dom.characterGrid = document.getElementById("character-grid");
+  dom.bossHealth = document.getElementById("boss-health");
+  dom.bossHealthFill = document.getElementById("boss-health-fill");
+  dom.bossName = document.getElementById("boss-name");
+  dom.bossPhase = document.getElementById("boss-phase");
   dom.pauseLevelLabel = document.getElementById("pause-level-label");
   dom.completeTitle = document.getElementById("complete-title");
   dom.completeScore = document.getElementById("complete-score");
   dom.completeTime = document.getElementById("complete-time");
   dom.completeTotal = document.getElementById("complete-total");
+  dom.completeBestTime = document.getElementById("complete-best-time");
   dom.gameoverReason = document.getElementById("gameover-reason");
   dom.victoryScore = document.getElementById("victory-score");
   dom.victoryTime = document.getElementById("victory-time");
 
   dom.btnPlay = document.getElementById("btn-play");
+  dom.btnContinue = document.getElementById("btn-continue");
   dom.btnLevels = document.getElementById("btn-levels");
   dom.btnHowto = document.getElementById("btn-howto");
   dom.btnSettings = document.getElementById("btn-settings");
+  dom.btnWorldMap = document.getElementById("btn-world-map");
+  dom.btnCustomize = document.getElementById("btn-customize");
+  dom.btnTimeTrial = document.getElementById("btn-settings-time-trial");
+  dom.btnWindChallenge = document.getElementById("btn-settings-wind");
   dom.btnMenuSound = document.getElementById("btn-menu-sound");
   dom.btnLevelsBack = document.getElementById("btn-levels-back");
   dom.btnHowtoBack = document.getElementById("btn-howto-back");
   dom.btnSettingsBack = document.getElementById("btn-settings-back");
+  dom.btnWorldMapBack = document.getElementById("btn-world-map-back");
+  dom.btnCustomizeBack = document.getElementById("btn-customize-back");
+  dom.btnBossContinue = document.getElementById("btn-boss-continue");
   dom.btnResume = document.getElementById("btn-resume");
   dom.btnPauseRestart = document.getElementById("btn-pause-restart");
   dom.btnPauseMenu = document.getElementById("btn-pause-menu");
@@ -1091,8 +1193,30 @@ function loadSavedProgress() {
     if (typeof data.totalCoins === "number") {
       gameState.totalCoins = Math.max(0, Math.floor(data.totalCoins));
     }
+    if (data.bestTimes && typeof data.bestTimes === "object") {
+      gameState.bestTimes = data.bestTimes;
+    }
     if (data.achievements && typeof data.achievements === "object") {
       gameState.achievements = data.achievements;
+    }
+    if (typeof data.selectedSkin === "string") {
+      gameState.selectedSkin = data.selectedSkin;
+    }
+    if (typeof data.timeTrialMode === "boolean") {
+      gameState.timeTrialMode = data.timeTrialMode;
+    }
+    if (typeof data.windChallengesEnabled === "boolean") {
+      gameState.windChallengesEnabled = data.windChallengesEnabled;
+    }
+    if (
+      data.checkpoint &&
+      Number.isInteger(data.checkpoint.levelId) &&
+      data.checkpoint.levelId >= 1 &&
+      data.checkpoint.levelId <= LEVEL_CONFIGS.length &&
+      Number.isFinite(data.checkpoint.x) &&
+      Number.isFinite(data.checkpoint.y)
+    ) {
+      gameState.checkpoint = data.checkpoint;
     }
     if (typeof data.soundEnabled === "boolean") {
       gameState.soundEnabled = data.soundEnabled;
@@ -1114,6 +1238,9 @@ function loadSavedProgress() {
       gameState.sfxVolume = Math.max(0, Math.min(1, data.sfxVolume));
     }
     gameState.soundEnabled = gameState.musicEnabled || gameState.sfxEnabled;
+    if (!CHARACTER_SKINS.some((skin) => skin.id === gameState.selectedSkin && skin.unlockCoins <= gameState.totalCoins)) {
+      gameState.selectedSkin = "explorer";
+    }
     SoundManager.musicEnabled = gameState.musicEnabled;
     SoundManager.sfxEnabled = gameState.sfxEnabled;
     SoundManager.musicVolume = gameState.musicVolume;
@@ -1132,8 +1259,13 @@ function saveProgress() {
         unlockedLevel: gameState.unlockedLevel,
         completedLevels: gameState.completedLevels,
         bestScores: gameState.bestScores,
+        bestTimes: gameState.bestTimes,
         totalCoins: gameState.totalCoins,
         achievements: gameState.achievements,
+        selectedSkin: gameState.selectedSkin,
+        timeTrialMode: gameState.timeTrialMode,
+        windChallengesEnabled: gameState.windChallengesEnabled,
+        checkpoint: gameState.checkpoint,
         soundEnabled: gameState.soundEnabled,
         musicEnabled: gameState.musicEnabled,
         sfxEnabled: gameState.sfxEnabled,
@@ -1158,6 +1290,7 @@ function setScreen(status) {
   const inGameplayView =
     status === "playing" ||
     status === "paused" ||
+    status === "bossComplete" ||
     status === "levelComplete" ||
     status === "gameover" ||
     status === "victory";
@@ -1174,7 +1307,7 @@ function setScreen(status) {
     SoundManager.setMusicState("playing", levelNum);
   } else if (status === "paused") {
     SoundManager.setMusicState("paused", levelNum);
-  } else if (status === "victory" || status === "levelComplete") {
+  } else if (status === "victory" || status === "levelComplete" || status === "bossComplete") {
     SoundManager.setMusicState("victory", levelNum);
   } else if (status === "gameover") {
     SoundManager.setMusicState("stopped", levelNum);
@@ -1230,6 +1363,11 @@ function updateSoundButtons() {
       if (lbl) lbl.textContent = `${sfxPct}%`;
     });
   }
+
+  dom.btnTimeTrial.textContent = `⏱ Time Trial: ${gameState.timeTrialMode ? "ON" : "OFF"}`;
+  dom.btnTimeTrial.setAttribute("aria-pressed", String(gameState.timeTrialMode));
+  dom.btnWindChallenge.textContent = `🌬 Wind Challenge: ${gameState.windChallengesEnabled ? "ON" : "OFF"}`;
+  dom.btnWindChallenge.setAttribute("aria-pressed", String(gameState.windChallengesEnabled));
 }
 
 let feedbackTimerId = null;
@@ -1277,6 +1415,7 @@ function renderLevelSelection() {
     const unlocked = cfg.id <= gameState.unlockedLevel;
     const completed = Boolean(gameState.completedLevels[cfg.id]);
     const best = gameState.bestScores[cfg.id] || 0;
+    const bestTime = Number(gameState.bestTimes[cfg.id]) || 0;
 
     const card = document.createElement("div");
     card.className = `level-card ${unlocked ? "unlocked" : "locked"}`;
@@ -1292,7 +1431,7 @@ function renderLevelSelection() {
       <h3>${cfg.name}</h3>
       <p>${cfg.subtitle}</p>
       <div class="level-meta">
-        <span>${best > 0 ? `Best: ${best} pts` : "Not scored yet"}</span>
+        <span>${best > 0 ? `Best: ${best} pts` : "Not scored yet"}${bestTime > 0 ? ` · ${bestTime.toFixed(1)}s` : ""}</span>
         <button class="btn btn-small ${unlocked ? "btn-primary" : "btn-outline"}" type="button" ${
       unlocked ? "" : "disabled"
     }>${unlocked ? "Play" : "Locked"}</button>
@@ -1310,6 +1449,65 @@ function renderLevelSelection() {
   });
 }
 
+function renderWorldMap() {
+  dom.worldGrid.innerHTML = "";
+  LEVEL_CONFIGS.forEach((cfg, idx) => {
+    const world = WORLD_CONFIGS[idx];
+    const unlocked = cfg.id <= gameState.unlockedLevel;
+    const complete = Boolean(gameState.completedLevels[cfg.id]);
+    const bestTime = Number(gameState.bestTimes[cfg.id]) || 0;
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = `world-card ${unlocked ? "unlocked" : "locked"}`;
+    card.disabled = !unlocked;
+    card.style.setProperty("--world-accent", world.accent);
+    card.innerHTML = `
+      <span class="world-kicker">WORLD ${cfg.id} ${complete ? "• CLEARED" : ""}</span>
+      <strong>${world.name}</strong>
+      <span>${world.region}</span>
+      <span class="world-progress">${complete ? "100% explored" : unlocked ? "Ready to explore" : "🔒 Complete the previous world"}</span>
+      <span class="world-best">Best: ${gameState.bestScores[cfg.id] || 0} pts · ${bestTime > 0 ? `${bestTime.toFixed(1)}s` : "No time yet"}</span>
+    `;
+    if (unlocked) {
+      card.addEventListener("click", () => {
+        SoundManager.playLevelSelect();
+        startLevel(idx, false);
+      });
+    }
+    dom.worldGrid.appendChild(card);
+  });
+}
+
+function renderCharacterSelection() {
+  dom.characterGrid.innerHTML = "";
+  CHARACTER_SKINS.forEach((skin) => {
+    const unlocked = gameState.totalCoins >= skin.unlockCoins;
+    const selected = gameState.selectedSkin === skin.id;
+    const card = document.createElement("div");
+    card.className = `skin-card ${selected ? "selected" : ""} ${unlocked ? "" : "locked"}`;
+    card.innerHTML = `
+      <div class="skin-preview" style="--suit-start:${skin.suitStart};--suit-end:${skin.suitEnd};--scarf:${skin.scarf}">
+        <span class="skin-helmet"></span><span class="skin-body"></span><span class="skin-scarf"></span>
+      </div>
+      <h3>${skin.name}</h3>
+      <p>${unlocked ? (selected ? "Currently equipped" : "Explorer suit") : `Unlock at ${skin.unlockCoins} coins`}</p>
+      <button class="btn btn-small ${unlocked ? (selected ? "btn-primary" : "btn-secondary") : "btn-outline"}" type="button" ${unlocked ? "" : "disabled"}>
+        ${unlocked ? (selected ? "Equipped" : "Equip") : `🔒 ${skin.unlockCoins - gameState.totalCoins} more`}
+      </button>
+    `;
+    const selectButton = card.querySelector("button");
+    if (unlocked) {
+      selectButton.addEventListener("click", () => {
+        gameState.selectedSkin = skin.id;
+        saveProgress();
+        SoundManager.playClick();
+        renderCharacterSelection();
+      });
+    }
+    dom.characterGrid.appendChild(card);
+  });
+}
+
 /* ==========================================================================
    6. LEVEL INITIALIZATION & SCORE MANAGEMENT
    ========================================================================== */
@@ -1318,9 +1516,13 @@ function getCurrentConfig() {
   return LEVEL_CONFIGS[gameState.currentLevelIndex];
 }
 
-function loadLevel(levelIndex) {
+function loadLevel(levelIndex, resumeCheckpoint = false) {
   gameState.currentLevelIndex = levelIndex;
   const cfg = getCurrentConfig();
+  const savedCheckpoint =
+    resumeCheckpoint && gameState.checkpoint && gameState.checkpoint.levelId === cfg.id
+      ? gameState.checkpoint
+      : { levelId: cfg.id, id: "spawn", x: cfg.spawn.x, y: cfg.spawn.y };
 
   gameState.levelScore = 0;
   gameState.levelCoins = 0;
@@ -1342,7 +1544,8 @@ function loadLevel(levelIndex) {
     dx: 0,
     dy: 0,
     disappearState: p.type === "disappearing" ? "solid" : null,
-    disappearTimer: 0
+    disappearTimer: 0,
+    revealed: p.type !== "secret"
   }));
 
   // Initialize swings
@@ -1365,9 +1568,25 @@ function loadLevel(levelIndex) {
     ...item,
     radius: item.radius || 14,
     bobPhase: index * 1.37,
-    collected: false
+    collected: false,
+    revealed: !item.hidden
   }));
+  gameState.portals = (cfg.portals || []).map((portal) => ({ ...portal }));
+  gameState.portalCooldown = 0;
+  gameState.secretAreas = (cfg.secretAreas || []).map((area) => ({ ...area, revealed: false }));
+  gameState.weather = cfg.weather || { type: "clear", intensity: 0 };
+  gameState.boss = cfg.boss
+    ? {
+        ...cfg.boss,
+        baseY: cfg.boss.y,
+        healthLeft: cfg.boss.health,
+        vulnerable: false,
+        defeated: false,
+        hitCooldown: 0
+      }
+    : null;
   gameState.powerups = { shield: 0, booster: 0, slowmo: 0 };
+  gameState.checkpoint = savedCheckpoint;
 
   // Initialize timed barriers
   gameState.barriers = cfg.barriers.map((b) => ({
@@ -1392,8 +1611,10 @@ function loadLevel(levelIndex) {
 
   // Reset player
   const p = gameState.player;
-  p.x = cfg.spawn.x;
-  p.y = cfg.spawn.y;
+  p.x = savedCheckpoint.x;
+  p.y = savedCheckpoint.y;
+  p.previousX = p.x;
+  p.previousY = p.y;
   p.vx = 0;
   p.vy = 0;
   p.facing = 1;
@@ -1426,11 +1647,13 @@ function loadLevel(levelIndex) {
   updateHUD();
 }
 
-function startLevel(levelIndex, resetTotalScore = false) {
+function startLevel(levelIndex, resetTotalScore = false, resumeCheckpoint = false) {
   if (resetTotalScore) {
     gameState.totalScore = 0;
   }
-  loadLevel(levelIndex);
+  loadLevel(levelIndex, resumeCheckpoint);
+  dom.btnContinue.classList.toggle("hidden", gameState.checkpoint.id === "spawn");
+  saveProgress();
   setScreen("playing");
   const cfg = getCurrentConfig();
   showFeedbackBanner(`Level ${cfg.id}: ${cfg.name}`, "good");
@@ -1439,8 +1662,18 @@ function startLevel(levelIndex, resetTotalScore = false) {
 function restartCurrentLevel() {
   SoundManager.playRestart();
   loadLevel(gameState.currentLevelIndex);
+  dom.btnContinue.classList.toggle("hidden", gameState.checkpoint.id === "spawn");
+  saveProgress();
   setScreen("playing");
   showFeedbackBanner("Level Restarted", "good");
+}
+
+function resumeFromCheckpoint() {
+  SoundManager.playRestart();
+  loadLevel(gameState.currentLevelIndex, true);
+  dom.btnContinue.classList.toggle("hidden", gameState.checkpoint.id === "spawn");
+  setScreen("playing");
+  showFeedbackBanner("Checkpoint Restored", "good");
 }
 
 function awardScore(points, label = "", worldX = null, worldY = null) {
@@ -1468,12 +1701,13 @@ function updatePowerupTimers(dt) {
     gameState.powerups[id] = Math.max(0, gameState.powerups[id] - dt);
   }
   gameState.player.shieldHitCooldown = Math.max(0, (gameState.player.shieldHitCooldown || 0) - dt);
+  gameState.portalCooldown = Math.max(0, gameState.portalCooldown - dt);
 }
 
 function checkCollectibleCollisions() {
   const p = gameState.player;
   for (const item of gameState.collectibles) {
-    if (item.collected || Math.hypot(p.x - item.x, p.y - item.y) > p.radius + item.radius + 5) continue;
+    if (item.collected || (item.hidden && !item.revealed) || Math.hypot(p.x - item.x, p.y - item.y) > p.radius + item.radius + 5) continue;
 
     item.collected = true;
     const powerup = Object.prototype.hasOwnProperty.call(POWERUP_DURATIONS, item.type);
@@ -1814,6 +2048,12 @@ function setupMenuButtons() {
     startLevel(0, true);
   });
 
+  dom.btnContinue.addEventListener("click", () => {
+    if (!gameState.checkpoint) return;
+    SoundManager.playStart();
+    startLevel(gameState.checkpoint.levelId - 1, false, true);
+  });
+
   dom.btnLevels.addEventListener("click", () => {
     SoundManager.playLevelSelect();
     renderLevelSelection();
@@ -1828,6 +2068,32 @@ function setupMenuButtons() {
   dom.btnSettings.addEventListener("click", () => {
     SoundManager.playClick();
     setScreen("settings");
+  });
+
+  dom.btnWorldMap.addEventListener("click", () => {
+    SoundManager.playLevelSelect();
+    renderWorldMap();
+    setScreen("worldMap");
+  });
+
+  dom.btnCustomize.addEventListener("click", () => {
+    SoundManager.playClick();
+    renderCharacterSelection();
+    setScreen("customize");
+  });
+
+  dom.btnTimeTrial.addEventListener("click", () => {
+    gameState.timeTrialMode = !gameState.timeTrialMode;
+    SoundManager.playClick();
+    updateSoundButtons();
+    saveProgress();
+  });
+
+  dom.btnWindChallenge.addEventListener("click", () => {
+    gameState.windChallengesEnabled = !gameState.windChallengesEnabled;
+    SoundManager.playClick();
+    updateSoundButtons();
+    saveProgress();
   });
 
   dom.btnMenuSound.addEventListener("click", toggleSound);
@@ -1848,12 +2114,27 @@ function setupMenuButtons() {
     setScreen("menu");
   });
 
+  dom.btnWorldMapBack.addEventListener("click", () => {
+    SoundManager.playClick();
+    setScreen("menu");
+  });
+
+  dom.btnCustomizeBack.addEventListener("click", () => {
+    SoundManager.playClick();
+    setScreen("menu");
+  });
+
   dom.btnHudPause.addEventListener("click", () => {
     if (gameState.status === "playing") pauseGame();
   });
   dom.btnHudRestart.addEventListener("click", restartCurrentLevel);
 
   dom.btnResume.addEventListener("click", resumeGame);
+  dom.btnBossContinue.addEventListener("click", () => {
+    if (gameState.status !== "bossComplete") return;
+    SoundManager.playResume();
+    setScreen("playing");
+  });
   dom.btnPauseRestart.addEventListener("click", restartCurrentLevel);
   dom.btnPauseMenu.addEventListener("click", () => {
     SoundManager.playClick();
@@ -1873,7 +2154,7 @@ function setupMenuButtons() {
     setScreen("menu");
   });
 
-  dom.btnRetry.addEventListener("click", restartCurrentLevel);
+  dom.btnRetry.addEventListener("click", resumeFromCheckpoint);
   dom.btnGameoverMenu.addEventListener("click", () => {
     SoundManager.playClick();
     setScreen("menu");
@@ -1928,14 +2209,15 @@ function distToSegment(px, py, x1, y1, x2, y2) {
   return Math.hypot(px - (x1 + t * vx), py - (y1 + t * vy));
 }
 
-function findNearestSwingAnchor() {
+function findNearestSwingAnchor(allowChainSwitch = false) {
   const p = gameState.player;
-  if (p.attachedSwing) return null;
+  if (p.attachedSwing && !allowChainSwitch) return null;
 
   let best = null;
   let bestScore = Infinity;
 
   for (const swing of gameState.swings) {
+    if (swing === p.attachedSwing) continue;
     if (swing.cooldown > 0) continue;
 
     const tip = getSwingTip(swing);
@@ -2035,6 +2317,7 @@ function releaseFromSwing() {
 
 function getWindAtPlayer() {
   const p = gameState.player;
+  if (!gameState.windChallengesEnabled) return { wx: 0, wy: 0 };
   let wx = 0;
   let wy = 0;
   for (const wz of gameState.windZones) {
@@ -2044,6 +2327,120 @@ function getWindAtPlayer() {
     }
   }
   return { wx, wy };
+}
+
+function updateBoss(dt) {
+  const boss = gameState.boss;
+  if (!boss || boss.defeated) return;
+
+  const phase = ((gameState.worldTime + boss.phase) % boss.cycleDuration) / boss.cycleDuration;
+  boss.vulnerable = phase >= 0.34 && phase <= 0.64;
+  boss.y = boss.baseY + Math.sin(gameState.worldTime * 2.1) * 9;
+  boss.hitCooldown = Math.max(0, boss.hitCooldown - dt);
+}
+
+function checkPortalCollisions() {
+  if (gameState.portalCooldown > 0) return false;
+  const p = gameState.player;
+  for (const portal of gameState.portals) {
+    if (Math.hypot(p.x - portal.x, p.y - portal.y) > p.radius + 24) continue;
+
+    p.attachedSwing = null;
+    p.grounded = false;
+    p.onPlatform = null;
+    p.x = portal.to.x;
+    p.y = portal.to.y;
+    p.vx *= 0.76;
+    p.vy *= 0.76;
+    gameState.portalCooldown = 0.85;
+    spawnSwingSparks(portal.x, portal.y, portal.color);
+    spawnSwingSparks(p.x, p.y, portal.color);
+    SoundManager.playPortal();
+    showFeedbackBanner("Portal transfer!", "good");
+    return true;
+  }
+  return false;
+}
+
+function activateCheckpoint(checkpoint) {
+  gameState.checkpoint = {
+    levelId: getCurrentConfig().id,
+    id: checkpoint.id,
+    x: checkpoint.x,
+    y: checkpoint.y
+  };
+  dom.btnContinue.classList.remove("hidden");
+  SoundManager.playCheckpoint();
+  spawnParticles(checkpoint.x, checkpoint.y, "#34d399", 16, 145);
+  awardScore(200, "Checkpoint!", checkpoint.x, checkpoint.y);
+  saveProgress();
+  showFeedbackBanner("Checkpoint reached!", "good");
+}
+
+function checkCheckpointActivation() {
+  const currentId = gameState.checkpoint && gameState.checkpoint.id;
+  for (const checkpoint of getCurrentConfig().checkpoints || []) {
+    if (checkpoint.id === currentId) continue;
+    if (Math.hypot(gameState.player.x - checkpoint.x, gameState.player.y - checkpoint.y) <= 42) {
+      activateCheckpoint(checkpoint);
+      return;
+    }
+  }
+}
+
+function revealSecretAreas() {
+  const p = gameState.player;
+  for (const area of gameState.secretAreas) {
+    if (area.revealed || p.x < area.x || p.x > area.x + area.w || p.y < area.y || p.y > area.y + area.h) continue;
+
+    area.revealed = true;
+    const platform = gameState.platforms.find((item) => item.id === area.platformId);
+    const reward = gameState.collectibles.find((item) => item.id === area.rewardId);
+    if (platform) platform.revealed = true;
+    if (reward) reward.revealed = true;
+    if (platform) spawnParticles(platform.x + platform.w / 2, platform.y, "#c084fc", 18, 135);
+    SoundManager.playPowerup();
+    showFeedbackBanner("Secret path discovered!", "good");
+  }
+}
+
+function checkBossCollision() {
+  const boss = gameState.boss;
+  const p = gameState.player;
+  if (!boss || boss.defeated || boss.hitCooldown > 0) return false;
+  if (Math.hypot(p.x - boss.x, p.y - boss.y) > boss.radius + p.radius) return false;
+
+  if (boss.vulnerable && Math.hypot(p.vx, p.vy) >= 120) {
+    boss.healthLeft -= 1;
+    boss.hitCooldown = 1.05;
+    p.attachedSwing = null;
+    p.vx = (p.x < boss.x ? -1 : 1) * Math.max(210, Math.abs(p.vx) * 0.55);
+    p.vy = -220;
+    spawnParticles(boss.x, boss.y, "#fbbf24", 24, 190);
+    SoundManager.playBossHit();
+    awardScore(250, "Boss Strike!", boss.x, boss.y);
+    if (boss.healthLeft <= 0) {
+      boss.defeated = true;
+      spawnParticles(boss.x, boss.y, "#c084fc", 36, 240);
+      awardScore(600, "Warden Defeated!", boss.x, boss.y);
+      unlockAchievement("bossMaster");
+      setScreen("bossComplete");
+    } else {
+      showFeedbackBanner(`Core hit! ${boss.healthLeft} remaining`, "good");
+    }
+  } else if (blockHazardWithShield(p.x, p.y)) {
+    boss.hitCooldown = 0.4;
+  } else {
+    boss.hitCooldown = 0.7;
+    p.attachedSwing = null;
+    p.x = boss.x + (p.x < boss.x ? -1 : 1) * (boss.radius + p.radius + 2);
+    p.vx = (p.x < boss.x ? -1 : 1) * 260;
+    p.vy = -180;
+    spawnSwingSparks(boss.x, boss.y, "#fb7185");
+    SoundManager.playHit();
+    showFeedbackBanner(boss.vulnerable ? "Build momentum to strike!" : "The Warden's core is shielded!", "warning");
+  }
+  return true;
 }
 
 function updatePlayerMovement(dt) {
@@ -2118,7 +2515,9 @@ function updatePlayerMovement(dt) {
   if (inputState.grabPressed) {
     inputState.grabPressed = false;
     if (p.attachedSwing) {
-      releaseFromSwing();
+      const nextSwing = findNearestSwingAnchor(true);
+      if (nextSwing) attachToSwing(nextSwing);
+      else releaseFromSwing();
     } else {
       const nearest = findNearestSwingAnchor();
       if (nearest) {
@@ -2255,6 +2654,7 @@ function updateSwingsAndWorld(dt) {
   }
 
   updateObstacles(dt);
+  updateBoss(worldDt);
 
   // Update wind streaks
   for (const streak of gameState.windStreaks) {
@@ -2321,7 +2721,7 @@ function resolvePlatformCollisions() {
   if (p.attachedSwing) {
     // Allow touching/landing only when unattached; if grazing a platform while swinging, prevent clipping inside solid floor
     for (const plat of gameState.platforms) {
-      if (plat.disappearState === "hidden") continue;
+      if (plat.disappearState === "hidden" || (plat.type === "secret" && !plat.revealed)) continue;
       if (circleIntersectsRect(p.x, p.y, p.radius, plat.x, plat.y, plat.w, plat.h)) {
         if (p.y < plat.y + 14 && p.vy > 0) {
           p.y = plat.y - p.radius;
@@ -2339,8 +2739,14 @@ function resolvePlatformCollisions() {
   p.onPlatform = null;
 
   for (const plat of gameState.platforms) {
-    if (plat.disappearState === "hidden") continue;
-    if (!circleIntersectsRect(p.x, p.y, p.radius, plat.x, plat.y, plat.w, plat.h)) {
+    if (plat.disappearState === "hidden" || (plat.type === "secret" && !plat.revealed)) continue;
+    const crossedTop =
+      p.vy >= 0 &&
+      p.previousY + p.radius <= plat.y &&
+      p.y + p.radius >= plat.y &&
+      p.x >= plat.x - p.radius &&
+      p.x <= plat.x + plat.w + p.radius;
+    if (!crossedTop && !circleIntersectsRect(p.x, p.y, p.radius, plat.x, plat.y, plat.w, plat.h)) {
       continue;
     }
 
@@ -2351,7 +2757,7 @@ function resolvePlatformCollisions() {
 
     const minOverlap = Math.min(overlapTop, overlapBottom, overlapLeft, overlapRight);
 
-    if (minOverlap === overlapTop && p.vy >= -40) {
+    if ((minOverlap === overlapTop || crossedTop) && p.vy >= -40) {
       const impactSpeed = Math.max(0, p.vy);
       p.y = plat.y - p.radius;
       if (!wasGrounded && p.vy > 180) {
@@ -2448,6 +2854,10 @@ function completeLevel() {
   if (gameState.status !== "playing") return;
 
   const cfg = getCurrentConfig();
+  if (gameState.boss && !gameState.boss.defeated) {
+    showFeedbackBanner("Defeat the Storm Warden first!", "warning");
+    return;
+  }
   const baseCompletionBonus = 300 + cfg.id * 100;
   const timeBonus = Math.max(0, Math.round((cfg.parTime - gameState.timer) * 12));
   const earnedTotal = gameState.levelScore + baseCompletionBonus + timeBonus;
@@ -2459,6 +2869,9 @@ function completeLevel() {
   if (!gameState.bestScores[cfg.id] || earnedTotal > gameState.bestScores[cfg.id]) {
     gameState.bestScores[cfg.id] = earnedTotal;
   }
+  const previousBestTime = Number(gameState.bestTimes[cfg.id]) || 0;
+  const newBestTime = previousBestTime === 0 || gameState.timer < previousBestTime;
+  if (newBestTime) gameState.bestTimes[cfg.id] = gameState.timer;
 
   if (cfg.id < LEVEL_CONFIGS.length && gameState.unlockedLevel < cfg.id + 1) {
     gameState.unlockedLevel = cfg.id + 1;
@@ -2483,6 +2896,7 @@ function completeLevel() {
     dom.completeScore.textContent = `${earnedTotal}`;
     dom.completeTime.textContent = `${gameState.timer.toFixed(1)}s`;
     dom.completeTotal.textContent = `${gameState.totalScore}`;
+    dom.completeBestTime.textContent = `${gameState.bestTimes[cfg.id].toFixed(1)}s${newBestTime ? " · NEW BEST" : ""}`;
     setScreen("levelComplete");
   }
 }
@@ -2491,6 +2905,8 @@ function triggerGameOver(reason, cause = "hit") {
   if (gameState.status !== "playing") return;
   if (cause === "fall") {
     SoundManager.playFall();
+  } else if (cause === "timeout") {
+    SoundManager.playTimeout();
   } else {
     SoundManager.playHit();
   }
@@ -2571,7 +2987,21 @@ function updateHUD() {
   dom.hudLevelName.textContent = `Level ${cfg.id}: ${cfg.name}`;
   dom.hudScore.textContent = `${gameState.totalScore}`;
   dom.hudCoins.textContent = `${gameState.levelCoins}`;
-  dom.hudTimer.textContent = cfg.id === 1 ? "No Limit" : `${gameState.timer.toFixed(1)}s`;
+  const trialLimit = Math.ceil(cfg.parTime * 1.6);
+  dom.hudTimer.textContent = gameState.timeTrialMode
+    ? `${Math.max(0, trialLimit - gameState.timer).toFixed(1)}s`
+    : cfg.id === 1
+      ? "No Limit"
+      : `${gameState.timer.toFixed(1)}s`;
+
+  const bossVisible = Boolean(gameState.boss && !gameState.boss.defeated && p.x > gameState.boss.x - 600);
+  dom.bossHealth.classList.toggle("hidden", !bossVisible);
+  if (bossVisible) {
+    dom.bossName.textContent = gameState.boss.name;
+    dom.bossHealthFill.style.width = `${Math.max(0, (gameState.boss.healthLeft / gameState.boss.health) * 100)}%`;
+    dom.bossPhase.textContent = gameState.boss.vulnerable ? "CORE EXPOSED — STRIKE!" : "CORE SHIELDED";
+    dom.bossHealth.classList.toggle("vulnerable", gameState.boss.vulnerable);
+  }
 
   const powerupMeta = {
     shield: { icon: "⬡", label: "Shield", className: "powerup-shield" },
@@ -2669,16 +3099,18 @@ function renderGame() {
   ctx.fillStyle = skyGrad;
   ctx.fillRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
 
+  const nightMix = getNightMix();
+  drawDayNightSky(ctx, nightMix);
   drawAtmosphere(ctx, cfg);
 
   // Sun / Moon
   ctx.save();
   ctx.fillStyle = theme.sunColor;
-  ctx.globalAlpha = 0.9;
+  ctx.globalAlpha = 0.9 * (1 - nightMix);
   ctx.beginPath();
   ctx.arc(VIRTUAL_WIDTH - 190 - gameState.cameraX * 0.04, 115, 52, 0, Math.PI * 2);
   ctx.fill();
-  ctx.globalAlpha = 0.22;
+  ctx.globalAlpha = 0.22 * (1 - nightMix);
   ctx.beginPath();
   ctx.arc(VIRTUAL_WIDTH - 190 - gameState.cameraX * 0.04, 115, 78, 0, Math.PI * 2);
   ctx.fill();
@@ -2718,6 +3150,8 @@ function renderGame() {
 
   // 5. Platforms & Trees
   drawPlatforms(ctx, cfg);
+  drawCheckpoints(ctx);
+  drawPortals(ctx);
 
   // Collectible rewards and temporary power-ups
   drawCollectibles(ctx);
@@ -2732,6 +3166,7 @@ function renderGame() {
 
   // 8. Swing Anchors & Chains
   drawSwings(ctx);
+  drawBoss(ctx);
 
   // 9. Motion trail and player character
   drawPlayerTrail(ctx);
@@ -2759,6 +3194,78 @@ function renderGame() {
   }
 
   ctx.restore();
+  drawWeatherOverlay(ctx);
+}
+
+function getNightMix() {
+  const cycleDuration = 150;
+  return (1 - Math.cos((gameState.worldTime / cycleDuration) * Math.PI * 2)) * 0.5;
+}
+
+function drawDayNightSky(ctx, nightMix) {
+  if (nightMix <= 0.01) return;
+  ctx.save();
+  ctx.globalAlpha = nightMix * 0.42;
+  const dusk = ctx.createLinearGradient(0, 0, 0, VIRTUAL_HEIGHT);
+  dusk.addColorStop(0, "#111b4a");
+  dusk.addColorStop(1, "#24153f");
+  ctx.fillStyle = dusk;
+  ctx.fillRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+
+  ctx.globalAlpha = nightMix;
+  for (let i = 0; i < 72; i++) {
+    const x = (i * 197.3 + 41) % VIRTUAL_WIDTH;
+    const y = (i * 83.7 + 24) % 370;
+    const twinkle = 0.38 + (Math.sin(gameState.worldTime * 2 + i * 1.9) + 1) * 0.28;
+    ctx.globalAlpha = nightMix * twinkle;
+    ctx.fillStyle = i % 7 === 0 ? "#b9f4ff" : "#ffffff";
+    ctx.beginPath();
+    ctx.arc(x, y, i % 7 === 0 ? 1.8 : 1.1, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.globalAlpha = nightMix * 0.92;
+  ctx.fillStyle = "#e0f2fe";
+  ctx.shadowColor = "#bfdbfe";
+  ctx.shadowBlur = 22;
+  ctx.beginPath();
+  ctx.arc(150, 112, 31, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalCompositeOperation = "source-over";
+  ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
+  ctx.beginPath();
+  ctx.arc(163, 101, 28, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawWeatherOverlay(ctx) {
+  const weather = gameState.weather;
+  if (!weather || weather.intensity <= 0) return;
+
+  if (weather.type === "rain" || weather.type === "storm") {
+    ctx.save();
+    const drops = Math.round(weather.intensity * (weather.type === "storm" ? 150 : 105));
+    ctx.strokeStyle = weather.type === "storm" ? "rgba(190, 220, 255, 0.34)" : "rgba(220, 244, 255, 0.25)";
+    ctx.lineWidth = weather.type === "storm" ? 1.5 : 1;
+    for (let i = 0; i < drops; i++) {
+      const x = (i * 173 + gameState.worldTime * 300) % (VIRTUAL_WIDTH + 30);
+      const y = (i * 97 + gameState.worldTime * (weather.type === "storm" ? 520 : 390)) % VIRTUAL_HEIGHT;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - 9, y + 20);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  if (weather.type === "fog" || weather.type === "storm") {
+    const fog = ctx.createLinearGradient(0, VIRTUAL_HEIGHT * 0.38, 0, VIRTUAL_HEIGHT);
+    fog.addColorStop(0, "rgba(220, 240, 255, 0)");
+    fog.addColorStop(1, `rgba(205, 225, 245, ${weather.intensity * (weather.type === "storm" ? 0.12 : 0.2)})`);
+    ctx.fillStyle = fog;
+    ctx.fillRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+  }
 }
 
 function drawAtmosphere(ctx, cfg) {
@@ -2859,9 +3366,13 @@ function drawWindZones(ctx) {
 function drawPlatforms(ctx, cfg) {
   const theme = cfg.theme;
   for (const plat of gameState.platforms) {
+    if (plat.type === "secret" && !plat.revealed) continue;
     ctx.save();
+    if (plat.type === "disappearing" && plat.disappearState === "crumbling") {
+      ctx.globalAlpha = Math.max(0.18, Math.min(1, plat.disappearTimer / 0.95));
+    }
     const rockGradient = ctx.createLinearGradient(plat.x, plat.y, plat.x, plat.y + plat.h);
-    rockGradient.addColorStop(0, theme.cliffColor);
+    rockGradient.addColorStop(0, plat.type === "secret" ? "#6d5aa8" : theme.cliffColor);
     rockGradient.addColorStop(1, "rgba(10, 17, 35, 0.92)");
     ctx.fillStyle = rockGradient;
     ctx.beginPath();
@@ -2874,8 +3385,9 @@ function drawPlatforms(ctx, cfg) {
 
     // Top turf / cap
     const turfGradient = ctx.createLinearGradient(0, plat.y, 0, plat.y + 16);
-    turfGradient.addColorStop(0, plat.type === "goal" ? "#6ee7b7" : theme.grassColor);
-    turfGradient.addColorStop(1, plat.type === "goal" ? "#059669" : theme.cliffColor);
+    const capColor = plat.type === "goal" ? "#6ee7b7" : plat.type === "secret" ? "#c4b5fd" : theme.grassColor;
+    turfGradient.addColorStop(0, capColor);
+    turfGradient.addColorStop(1, plat.type === "goal" ? "#059669" : plat.type === "secret" ? "#7c3aed" : theme.cliffColor);
     ctx.fillStyle = turfGradient;
     ctx.beginPath();
     ctx.roundRect(plat.x - 2, plat.y, plat.w + 4, 14, 7);
@@ -2902,7 +3414,150 @@ function drawPlatforms(ctx, cfg) {
       ctx.font = "bold 12px Segoe UI, sans-serif";
       ctx.textAlign = "center";
       ctx.fillText(plat.moveAxis === "x" ? "◀ MOVING ▶" : "▲ MOVING ▼", plat.x + plat.w / 2, plat.y + 24);
+    } else if (plat.type === "disappearing") {
+      ctx.fillStyle = "#fff7ed";
+      ctx.font = "bold 11px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(plat.disappearState === "crumbling" ? "⚠ CRUMBLING" : "VANISHING", plat.x + plat.w / 2, plat.y + 24);
+    } else if (plat.type === "secret") {
+      ctx.strokeStyle = "rgba(221, 214, 254, 0.85)";
+      ctx.setLineDash([6, 4]);
+      ctx.strokeRect(plat.x + 2, plat.y + 3, plat.w - 4, plat.h - 6);
+      ctx.setLineDash([]);
     }
+    ctx.restore();
+  }
+}
+
+function drawCollectibles(ctx) {
+  for (const item of gameState.collectibles) {
+    if (item.collected || (item.hidden && !item.revealed)) continue;
+    const bob = Math.sin(gameState.worldTime * 3.2 + item.bobPhase) * 4;
+    const y = item.y + bob;
+    const isPowerup = Object.prototype.hasOwnProperty.call(POWERUP_DURATIONS, item.type);
+    const color =
+      item.type === "coin" ? "#fbbf24" :
+      item.type === "star" ? "#fde68a" :
+      item.type === "gem" ? "#c084fc" :
+      item.type === "shield" ? "#38bdf8" :
+      item.type === "booster" ? "#fb923c" : "#2dd4bf";
+
+    ctx.save();
+    ctx.translate(item.x, y);
+    ctx.rotate(isPowerup ? 0 : Math.sin(gameState.worldTime * 1.4 + item.bobPhase) * 0.12);
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 12 + Math.sin(gameState.worldTime * 5 + item.bobPhase) * 3;
+    ctx.fillStyle = color;
+    ctx.strokeStyle = "#fff7ed";
+    ctx.lineWidth = 2;
+
+    if (item.type === "coin") {
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 9, 13, Math.sin(gameState.worldTime * 2 + item.bobPhase) * 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#fff7c2";
+      ctx.fillRect(-1.5, -7, 3, 14);
+    } else if (item.type === "star") {
+      drawStarShape(ctx, 0, 0, 14, 6);
+      ctx.fill();
+      ctx.stroke();
+    } else if (item.type === "gem") {
+      ctx.beginPath();
+      ctx.moveTo(0, -14);
+      ctx.lineTo(11, -5);
+      ctx.lineTo(8, 10);
+      ctx.lineTo(0, 15);
+      ctx.lineTo(-8, 10);
+      ctx.lineTo(-11, -5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "rgba(255,255,255,0.65)";
+      ctx.beginPath();
+      ctx.moveTo(0, -12);
+      ctx.lineTo(0, 12);
+      ctx.moveTo(-8, -4);
+      ctx.lineTo(8, -4);
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.arc(0, 0, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#10243f";
+      ctx.font = "900 13px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(item.type === "shield" ? "S" : item.type === "booster" ? "2×" : "◷", 0, 1);
+    }
+    ctx.restore();
+  }
+}
+
+function drawStarShape(ctx, x, y, outerRadius, points) {
+  ctx.beginPath();
+  for (let i = 0; i < points * 2; i++) {
+    const angle = -Math.PI / 2 + (i * Math.PI) / points;
+    const radius = i % 2 === 0 ? outerRadius : outerRadius * 0.48;
+    const px = x + Math.cos(angle) * radius;
+    const py = y + Math.sin(angle) * radius;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+}
+
+function drawPortals(ctx) {
+  for (const portal of gameState.portals) {
+    const pulse = 1 + Math.sin(gameState.worldTime * 5 + portal.x) * 0.08;
+    ctx.save();
+    ctx.translate(portal.x, portal.y);
+    ctx.shadowColor = portal.color;
+    ctx.shadowBlur = 20;
+    ctx.strokeStyle = portal.color;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 20 * pulse, 30 * pulse, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 0.65;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 11 * pulse, 22 * pulse, gameState.worldTime, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = portal.color;
+    ctx.globalAlpha = 0.22;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 17 * pulse, 26 * pulse, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawCheckpoints(ctx) {
+  for (const checkpoint of getCurrentConfig().checkpoints || []) {
+    const active = gameState.checkpoint && gameState.checkpoint.id === checkpoint.id;
+    ctx.save();
+    ctx.strokeStyle = active ? "#34d399" : "rgba(226,232,240,0.65)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(checkpoint.x, checkpoint.y + 24);
+    ctx.lineTo(checkpoint.x, checkpoint.y - 28);
+    ctx.stroke();
+    ctx.fillStyle = active ? "#34d399" : "#94a3b8";
+    ctx.beginPath();
+    ctx.moveTo(checkpoint.x + 2, checkpoint.y - 27);
+    ctx.lineTo(checkpoint.x + 23, checkpoint.y - 20);
+    ctx.lineTo(checkpoint.x + 2, checkpoint.y - 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = active ? "rgba(52,211,153,0.25)" : "rgba(148,163,184,0.14)";
+    ctx.beginPath();
+    ctx.arc(checkpoint.x, checkpoint.y, 22, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
   }
 }
@@ -2998,6 +3653,79 @@ function drawObstacles(ctx) {
     }
     ctx.restore();
   }
+}
+
+function drawRotatingObstacles(ctx) {
+  for (const obstacle of gameState.rotatingObstacles) {
+    const angle = gameState.worldTime * obstacle.speed + obstacle.phase;
+    ctx.save();
+    ctx.translate(obstacle.x, obstacle.y);
+    ctx.rotate(angle);
+    ctx.shadowColor = "#fb7185";
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = "#fb7185";
+    ctx.strokeStyle = "#ffe4e6";
+    ctx.lineWidth = 2;
+    for (let blade = 0; blade < 4; blade++) {
+      ctx.rotate(Math.PI / 2);
+      ctx.beginPath();
+      ctx.roundRect(-5, -obstacle.radius, 10, obstacle.radius * 1.55, 5);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#7f1d3c";
+    ctx.beginPath();
+    ctx.arc(0, 0, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#fff1f2";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function drawBoss(ctx) {
+  const boss = gameState.boss;
+  if (!boss) return;
+
+  const vulnerable = boss.vulnerable && !boss.defeated;
+  ctx.save();
+  ctx.translate(boss.x, boss.y);
+  ctx.globalAlpha = boss.defeated ? 0.3 : 1;
+  ctx.shadowColor = vulnerable ? "#fbbf24" : "#c084fc";
+  ctx.shadowBlur = vulnerable ? 24 : 14;
+  ctx.fillStyle = "#312e81";
+  ctx.strokeStyle = vulnerable ? "#fde68a" : "#ddd6fe";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(0, 0, boss.radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = "#c4b5fd";
+  for (let i = 0; i < 8; i++) {
+    const angle = (i / 8) * Math.PI * 2 + gameState.worldTime * 0.2;
+    const spikeX = Math.cos(angle) * (boss.radius - 2);
+    const spikeY = Math.sin(angle) * (boss.radius - 2);
+    ctx.beginPath();
+    ctx.arc(spikeX, spikeY, 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = vulnerable ? "#fff7ae" : "#fb7185";
+  ctx.beginPath();
+  ctx.arc(0, 0, boss.radius * 0.42, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#fff";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = "#20143f";
+  ctx.font = "900 17px Segoe UI, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(vulnerable ? "!" : "✦", 0, 1);
+  ctx.restore();
 }
 
 function drawBarriers(ctx) {
@@ -3139,6 +3867,7 @@ function drawSwings(ctx) {
 
 function drawPlayer(ctx) {
   const p = gameState.player;
+  const skin = CHARACTER_SKINS.find((item) => item.id === gameState.selectedSkin) || CHARACTER_SKINS[0];
   const swingPose = p.poseSwing;
   const jumpPose = p.poseJump;
   const fallPose = p.poseFall;
@@ -3153,6 +3882,22 @@ function drawPlayer(ctx) {
   ctx.translate(p.x, p.y);
   ctx.rotate(p.bodyTilt);
 
+  if (gameState.powerups.shield > 0) {
+    const pulse = 1 + Math.sin(gameState.worldTime * 8) * 0.045;
+    ctx.save();
+    ctx.globalAlpha = 0.42 + Math.sin(gameState.worldTime * 6) * 0.08;
+    ctx.fillStyle = "rgba(56, 189, 248, 0.2)";
+    ctx.strokeStyle = "#bae6fd";
+    ctx.lineWidth = 2;
+    ctx.shadowColor = "#38bdf8";
+    ctx.shadowBlur = 16;
+    ctx.beginPath();
+    ctx.arc(0, 0, 30 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
   const stretch = jumpPose * 0.06 - fallPose * 0.03;
   const squashX = 1 + p.landSquash - stretch;
   const squashY = 1 - p.landSquash * 0.8 + stretch;
@@ -3161,7 +3906,7 @@ function drawPlayer(ctx) {
 
   const scarfDir = p.vx !== 0 ? -Math.sign(p.vx) : -p.facing;
   const flutter = Math.sin(gameState.worldTime * (13 + swingPose * 7)) * (4 + swingPose * 3);
-  ctx.fillStyle = "#fb7185";
+  ctx.fillStyle = skin.scarf;
   ctx.beginPath();
   ctx.moveTo(-5, -12);
   ctx.quadraticCurveTo(scarfDir * 14, -17 + flutter, scarfDir * 24, -10 - flutter);
@@ -3195,7 +3940,7 @@ function drawPlayer(ctx) {
   ctx.roundRect(rightLegX - 3, 17 + legReach + stride * 0.32, 10, 6, 3);
   ctx.fill();
 
-  const sleeveColor = swingPose > 0.5 ? "#2dd4bf" : "#38bdf8";
+  const sleeveColor = swingPose > 0.5 ? "#2dd4bf" : skin.suitStart;
   const leftArmLift = -jumpPose * 8 - swingPose * 15 - fallPose * 3 + (moving ? stride * 0.45 : 0);
   const rightArmLift = -jumpPose * 11 - swingPose * 12 - fallPose * 3 - (moving ? stride * 0.45 : 0);
   ctx.strokeStyle = "#12304a";
@@ -3227,8 +3972,8 @@ function drawPlayer(ctx) {
   ctx.roundRect(-14 * p.facing, -5, 8, 15, 4);
   ctx.fill();
   const suitGradient = ctx.createLinearGradient(-12, -5, 12, 14);
-  suitGradient.addColorStop(0, swingPose > 0.5 ? "#5eead4" : "#7dd3fc");
-  suitGradient.addColorStop(1, swingPose > 0.5 ? "#0f766e" : "#2563eb");
+  suitGradient.addColorStop(0, swingPose > 0.5 ? "#5eead4" : skin.suitStart);
+  suitGradient.addColorStop(1, swingPose > 0.5 ? "#0f766e" : skin.suitEnd);
   ctx.fillStyle = suitGradient;
   ctx.beginPath();
   ctx.roundRect(-10, -6, 20, 22, 7);
@@ -3413,6 +4158,8 @@ function gameLoop(timestamp) {
     updateSwingsAndWorld(dt);
     updatePowerupTimers(dt);
     updatePlayerMovement(dt);
+    gameState.player.previousX = gameState.player.x;
+    gameState.player.previousY = gameState.player.y;
     applyGravityAndPhysics(dt);
     resolvePlatformCollisions();
     updatePlayerAnimation(dt);
@@ -3420,7 +4167,15 @@ function gameLoop(timestamp) {
 
     if (gameState.status === "playing") {
       checkCollectibleCollisions();
-      checkObstacleCollisions();
+      checkPortalCollisions();
+      checkCheckpointActivation();
+      revealSecretAreas();
+      if (gameState.status === "playing") checkBossCollision();
+      if (gameState.status === "playing") checkObstacleCollisions();
+      const trialLimit = Math.ceil(getCurrentConfig().parTime * 1.6);
+      if (gameState.status === "playing" && gameState.timeTrialMode && gameState.timer >= trialLimit) {
+        triggerGameOver("Time trial expired! Try a faster route.", "timeout");
+      }
       updateCamera(dt);
       updateParticlesAndPopups(dt);
       updateHUD();
@@ -3464,7 +4219,12 @@ function initGame() {
   setupMenuButtons();
 
   // Load Level 1 behind the main menu so the live canvas looks vibrant immediately
+  const savedCheckpoint = gameState.checkpoint;
   loadLevel(0);
+  if (savedCheckpoint) {
+    gameState.checkpoint = savedCheckpoint;
+    dom.btnContinue.classList.toggle("hidden", savedCheckpoint.id === "spawn");
+  }
   setScreen("menu");
 
   requestAnimationFrame(gameLoop);

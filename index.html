@@ -97,6 +97,7 @@
 
             <div class="menu-actions">
               <button id="btn-play" class="btn btn-primary" type="button">▶ PLAY GAME</button>
+              <button id="btn-continue" class="btn btn-secondary hidden" type="button">⏵ CONTINUE ADVENTURE</button>
               <button id="btn-levels" class="btn btn-secondary" type="button">LEVEL SELECT</button>
               <button id="btn-howto" class="btn btn-secondary" type="button">HOW TO PLAY</button>
               <button id="btn-settings" class="btn btn-secondary" type="button">⚙ SETTINGS</button>
@@ -253,6 +254,7 @@
                 <li><strong>A / D</strong> or <strong>◀ / ▶</strong>: Move / Pump swing</li>
                 <li><strong>Space</strong>: Jump (on ground) / Release (on swing)</li>
                 <li><strong>E</strong>: Attach to nearby swing / Release</li>
+                  <li><strong>E</strong>: Switch to another nearby chain when available</li>
                 <li><strong>P</strong>: Pause / Resume</li>
                 <li><strong>R</strong>: Restart current level</li>
               </ul>
@@ -263,7 +265,7 @@
             </div>
             <div class="howto-box">
               <h3>⚡ Tips &amp; Scoring</h3>
-              <p>Watch for wind currents (colored chevrons), moving blockers, and pulsing timed barriers. Pump from the side arc, release near the forward-upward arc for maximum distance, and chain transfers for escalating bonus points!</p>
+              <p>Collect coins and gems, watch for portals, checkpoints, rotating hazards, and disappearing ledges. Reach the Storm Warden's exposed core at speed, and use your active power-ups wisely.</p>
             </div>
           </div>
         </div>
@@ -351,6 +353,10 @@
             <div class="stat-item">
               <span class="stat-label">Total Score</span>
               <span id="complete-total" class="stat-value">0</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">Best Time</span>
+              <span id="complete-best-time" class="stat-value">--</span>
             </div>
           </div>
           <div class="menu-actions">
