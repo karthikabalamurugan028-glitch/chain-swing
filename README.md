@@ -19,6 +19,8 @@ A colorful 2D HTML5 Canvas physics platformer where you use linked swings, pendu
 - **Scoring System:**
   - Attaching to a swing point (`+75`)
   - Smooth swing-to-swing transfers (`+150`)
+  - Consecutive transfer streak bonuses (`+50` per additional transfer, capped at `+300`)
+  - Timed perfect releases from the side arc (`+50`)
   - Clearing moving blockers (`+100`) & timed barriers (`+125`)
   - Safe platform landings (`+100`)
   - Level completion bonus + speed efficiency bonus based on par time

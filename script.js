@@ -34,8 +34,8 @@ const PHYSICS = {
   JUMP_VELOCITY: -595,
   COYOTE_TIME: 0.11,
   JUMP_BUFFER: 0.11,
-  SWING_PUMP_ACCEL: 330,
-  SWING_DAMPING: 0.1,
+  SWING_PUMP_ACCEL: 390,
+  SWING_DAMPING: 0.055,
   RELEASE_VX_BOOST: 16,
   RELEASE_VY_POP: -65,
   REGRAB_COOLDOWN: 0.24,
@@ -840,6 +840,7 @@ const gameState = {
     visitedPlatforms: new Set(),
     dodgedObstacles: new Set(),
     swingCount: 0,
+    swingStreak: 0,
     animPhase: 0,
     landSquash: 0,
     blinkTimer: 2.5
@@ -1261,6 +1262,7 @@ function loadLevel(levelIndex) {
   p.visitedPlatforms = new Set([cfg.platforms[0].id]);
   p.dodgedObstacles = new Set();
   p.swingCount = 0;
+  p.swingStreak = 0;
   p.animPhase = 0;
   p.landSquash = 0;
 
@@ -1669,9 +1671,12 @@ function attachToSwing(swing) {
   if (!p.visitedSwings.has(swing.id)) {
     p.visitedSwings.add(swing.id);
     if (p.lastSwingId && p.lastSwingId !== swing.id) {
-      awardScore(150, "Swing Transfer!", swing.x, swing.y + 80);
-      showFeedbackBanner("Smooth Transfer! +150", "good");
+      p.swingStreak = Math.min(4, (p.swingStreak || 0) + 1);
+      const transferPoints = 150 + (p.swingStreak - 1) * 50;
+      awardScore(transferPoints, "Swing Transfer!", swing.x, swing.y + 80);
+      showFeedbackBanner(`Smooth Transfer x${p.swingStreak}! +${transferPoints}`, "good");
     } else {
+      p.swingStreak = 1;
       awardScore(75, "Attached!", swing.x, swing.y + 80);
     }
   }
@@ -1692,6 +1697,14 @@ function releaseFromSwing() {
   swing.idleAngle = angle;
   swing.idleAngVel = tangVel / len;
   swing.cooldown = PHYSICS.REGRAB_COOLDOWN;
+
+  const releaseSpeed = Math.hypot(p.vx, p.vy);
+  const sideArc = Math.abs(dx) >= len * 0.48;
+  const launchReady = p.vy < 220 && releaseSpeed >= 280;
+  if (sideArc && launchReady) {
+    awardScore(50, "Perfect Launch!", p.x, p.y);
+    showFeedbackBanner("Perfect Launch! +50", "good");
+  }
 
   // Subtle upward release pop when swinging horizontally/upward
   if (p.vy < 190) {
@@ -2024,6 +2037,7 @@ function resolvePlatformCollisions() {
           awardScore(100, "Safe Landing!", p.x, p.y);
         }
       }
+      p.swingStreak = 0;
 
       if (plat.type === "goal") {
         completeLevel();
@@ -2208,7 +2222,9 @@ function updateHUD() {
   const nearestSwing = findNearestSwingAnchor();
 
   if (p.attachedSwing) {
-    dom.hudSwingStatus.textContent = "Swinging!";
+    const swingSpeed = Math.round(Math.hypot(p.vx, p.vy));
+    const momentumPct = Math.max(0, Math.min(100, Math.round((swingSpeed / 520) * 100)));
+    dom.hudSwingStatus.textContent = `Swinging ${momentumPct}%`;
     dom.hudSwingStatus.className = "swing-badge status-swinging";
     dom.touchGrab.textContent = "RELEASE";
     dom.touchGrab.classList.add("is-attached");
