@@ -935,7 +935,7 @@ function cacheDomElements() {
     menu: document.getElementById("screen-menu"),
     levels: document.getElementById("screen-levels"),
     howto: document.getElementById("screen-howto"),
-    pause: document.getElementById("screen-pause"),
+    paused: document.getElementById("screen-pause"),
     levelComplete: document.getElementById("screen-complete"),
     gameover: document.getElementById("screen-gameover"),
     victory: document.getElementById("screen-victory")
@@ -2293,6 +2293,8 @@ function renderGame() {
   ctx.fillStyle = skyGrad;
   ctx.fillRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
 
+  drawAtmosphere(ctx, cfg);
+
   // Sun / Moon
   ctx.save();
   ctx.fillStyle = theme.sunColor;
@@ -2304,6 +2306,24 @@ function renderGame() {
   ctx.beginPath();
   ctx.arc(VIRTUAL_WIDTH - 190 - gameState.cameraX * 0.04, 115, 78, 0, Math.PI * 2);
   ctx.fill();
+  if (cfg.id === 1 || cfg.id === 2) {
+    ctx.globalAlpha = 0.12;
+    ctx.strokeStyle = theme.sunColor;
+    ctx.lineWidth = 2;
+    for (let ray = 0; ray < 12; ray++) {
+      const angle = (ray / 12) * Math.PI * 2 + gameState.worldTime * 0.025;
+      ctx.beginPath();
+      ctx.moveTo(
+        VIRTUAL_WIDTH - 190 - gameState.cameraX * 0.04 + Math.cos(angle) * 60,
+        115 + Math.sin(angle) * 60
+      );
+      ctx.lineTo(
+        VIRTUAL_WIDTH - 190 - gameState.cameraX * 0.04 + Math.cos(angle) * 92,
+        115 + Math.sin(angle) * 92
+      );
+      ctx.stroke();
+    }
+  }
   ctx.restore();
 
   // 2. Parallax Clouds
@@ -2360,9 +2380,32 @@ function renderGame() {
   ctx.restore();
 }
 
+function drawAtmosphere(ctx, cfg) {
+  if (cfg.id < 3) return;
+
+  ctx.save();
+  for (let i = 0; i < 44; i++) {
+    const x = ((i * 197.3 - gameState.cameraX * 0.035) % (VIRTUAL_WIDTH + 24) + VIRTUAL_WIDTH + 24) % (VIRTUAL_WIDTH + 24) - 12;
+    const y = 22 + ((i * 83.7) % 300);
+    const twinkle = 0.35 + (Math.sin(gameState.worldTime * 1.8 + i * 2.4) + 1) * 0.3;
+    ctx.globalAlpha = twinkle;
+    ctx.fillStyle = i % 5 === 0 ? "#b9f4ff" : "#ffffff";
+    ctx.beginPath();
+    ctx.arc(x, y, i % 5 === 0 ? 1.8 : 1, 0, Math.PI * 2);
+    ctx.fill();
+    if (i % 5 === 0) {
+      ctx.fillRect(x - 3, y - 0.5, 6, 1);
+      ctx.fillRect(x - 0.5, y - 3, 1, 6);
+    }
+  }
+  ctx.restore();
+}
+
 function drawClouds(ctx, cloudColor) {
   ctx.save();
   ctx.fillStyle = cloudColor;
+  ctx.shadowColor = cloudColor;
+  ctx.shadowBlur = 18;
   for (let i = 0; i < 6; i++) {
     const cx = ((i * 280 - gameState.cameraX * 0.12 + gameState.worldTime * 12) % (VIRTUAL_WIDTH + 240)) - 120;
     const cy = 75 + (i % 3) * 52;
@@ -2436,8 +2479,10 @@ function drawPlatforms(ctx, cfg) {
   const theme = cfg.theme;
   for (const plat of gameState.platforms) {
     ctx.save();
-    // Main rock/earth body
-    ctx.fillStyle = theme.cliffColor;
+    const rockGradient = ctx.createLinearGradient(plat.x, plat.y, plat.x, plat.y + plat.h);
+    rockGradient.addColorStop(0, theme.cliffColor);
+    rockGradient.addColorStop(1, "rgba(10, 17, 35, 0.92)");
+    ctx.fillStyle = rockGradient;
     ctx.beginPath();
     ctx.roundRect(plat.x, plat.y, plat.w, plat.h, 10);
     ctx.fill();
@@ -2447,10 +2492,15 @@ function drawPlatforms(ctx, cfg) {
     ctx.fillRect(plat.x + 12, plat.y + 24, plat.w - 24, Math.max(0, plat.h - 32));
 
     // Top turf / cap
-    ctx.fillStyle = plat.type === "goal" ? "#10b981" : theme.grassColor;
+    const turfGradient = ctx.createLinearGradient(0, plat.y, 0, plat.y + 16);
+    turfGradient.addColorStop(0, plat.type === "goal" ? "#6ee7b7" : theme.grassColor);
+    turfGradient.addColorStop(1, plat.type === "goal" ? "#059669" : theme.cliffColor);
+    ctx.fillStyle = turfGradient;
     ctx.beginPath();
     ctx.roundRect(plat.x - 2, plat.y, plat.w + 4, 14, 7);
     ctx.fill();
+    ctx.fillStyle = "rgba(255, 255, 255, 0.46)";
+    ctx.fillRect(plat.x + 8, plat.y + 2, Math.max(0, plat.w - 16), 2);
 
     // Border highlight
     ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
@@ -2629,22 +2679,49 @@ function drawSwings(ctx) {
       ctx.setLineDash([]);
     }
 
-    // Chain links from anchor to player/handle
+    // Layered steel chain with individually outlined links
     const dx = endX - swing.x;
     const dy = endY - swing.y;
     const totalLen = Math.hypot(dx, dy);
-    const links = Math.max(4, Math.floor(totalLen / 18));
+    const angle = Math.atan2(dy, dx);
+    const linkCount = Math.max(4, Math.floor(totalLen / 13));
+    const metalGradient = ctx.createLinearGradient(swing.x, swing.y, endX, endY);
+    metalGradient.addColorStop(0, "#64748b");
+    metalGradient.addColorStop(0.48, "#f8fafc");
+    metalGradient.addColorStop(1, "#94a3b8");
 
-    for (let i = 0; i < links; i++) {
-      const t1 = i / links;
-      const t2 = (i + 0.78) / links;
-      ctx.strokeStyle = i % 2 === 0 ? "#e2e8f0" : "#94a3b8";
-      ctx.lineWidth = 4.5;
-      ctx.lineCap = "round";
+    ctx.strokeStyle = "rgba(15, 23, 42, 0.72)";
+    ctx.lineWidth = 8;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(swing.x, swing.y);
+    ctx.lineTo(endX, endY);
+    ctx.stroke();
+    ctx.strokeStyle = metalGradient;
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(swing.x, swing.y);
+    ctx.lineTo(endX, endY);
+    ctx.stroke();
+
+    for (let i = 0; i <= linkCount; i++) {
+      const t = i / linkCount;
+      ctx.save();
+      ctx.translate(swing.x + dx * t, swing.y + dy * t);
+      ctx.rotate(angle + (i % 2 === 0 ? 0 : Math.PI / 2));
+      ctx.fillStyle = i % 2 === 0 ? "#cbd5e1" : "#94a3b8";
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(swing.x + dx * t1, swing.y + dy * t1);
-      ctx.lineTo(swing.x + dx * t2, swing.y + dy * t2);
+      ctx.ellipse(0, 0, 3.2, 5.2, 0, 0, Math.PI * 2);
+      ctx.fill();
       ctx.stroke();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.75)";
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.ellipse(-0.7, -0.5, 1.4, 2.5, 0, Math.PI, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
     }
 
     // Anchor Ring Hub
@@ -2681,76 +2758,171 @@ function drawSwings(ctx) {
 
 function drawPlayer(ctx) {
   const p = gameState.player;
+  const isSwinging = Boolean(p.attachedSwing);
+  const moving = p.grounded && Math.abs(p.vx) > 35;
+  const airborne = !p.grounded && !isSwinging;
+  const jumping = airborne && p.vy < -90;
+  const falling = airborne && p.vy > 100;
+  const idle = p.grounded && !moving;
+  const stride = moving ? Math.sin(p.animPhase) : 0;
+  const tuck = isSwinging ? Math.sin(gameState.worldTime * 8) * 2 : 0;
+  const bob = idle ? Math.sin(gameState.worldTime * 3.2) * 1.3 : 0;
+  const blink = (gameState.worldTime + 0.35) % 4.1 < 0.14;
+
   ctx.save();
   ctx.translate(p.x, p.y);
 
-  // Rotate slightly along swing rope or horizontal velocity
   let tilt = 0;
-  if (p.attachedSwing) {
+  if (isSwinging) {
     tilt = Math.atan2(p.x - p.attachedSwing.x, p.y - p.attachedSwing.y) * -0.55;
-  } else if (!p.grounded) {
+  } else if (airborne) {
     tilt = Math.max(-0.32, Math.min(0.32, p.vx * 0.00055));
   }
   ctx.rotate(tilt);
 
-  // Squash & stretch on landing
-  const squashX = 1 + p.landSquash;
-  const squashY = 1 - p.landSquash * 0.8;
+  const stretch = jumping ? 0.06 : falling ? -0.03 : 0;
+  const squashX = 1 + p.landSquash - stretch;
+  const squashY = 1 - p.landSquash * 0.8 + stretch;
   ctx.scale(squashX, squashY);
+  ctx.translate(0, bob);
 
-  // Flowing scarf tail
   const scarfDir = p.vx !== 0 ? -Math.sign(p.vx) : -p.facing;
-  const flutter = Math.sin(gameState.worldTime * 16) * 4;
-  ctx.strokeStyle = "#ef476f";
-  ctx.lineWidth = 6;
+  const flutter = Math.sin(gameState.worldTime * (isSwinging ? 20 : 13)) * (isSwinging ? 7 : 4);
+  ctx.fillStyle = "#fb7185";
+  ctx.beginPath();
+  ctx.moveTo(-5, -12);
+  ctx.quadraticCurveTo(scarfDir * 14, -17 + flutter, scarfDir * 24, -10 - flutter);
+  ctx.lineTo(scarfDir * 15, -7);
+  ctx.quadraticCurveTo(scarfDir * 4, -10 + flutter, -1, -7);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  const legReach = jumping ? 5 : falling ? 8 : isSwinging ? 6 + tuck : 0;
+  const leftLegX = moving ? -5 - stride * 0.58 : -6;
+  const rightLegX = moving ? 5 + stride * 0.58 : 6;
   ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "#172554";
+  ctx.lineWidth = 7;
   ctx.beginPath();
-  ctx.moveTo(0, -4);
-  ctx.quadraticCurveTo(scarfDir * 14, -8 + flutter, scarfDir * 25, -2 - flutter);
+  ctx.moveTo(-5, 8);
+  ctx.lineTo(leftLegX, 15 + legReach - stride * 0.32);
+  ctx.lineTo(leftLegX - 1, 20 + legReach - stride * 0.32);
+  ctx.moveTo(5, 8);
+  ctx.lineTo(rightLegX, 15 + legReach + stride * 0.32);
+  ctx.lineTo(rightLegX + 2, 20 + legReach + stride * 0.32);
   ctx.stroke();
 
-  // Legs (animated run / swing tuck)
-  ctx.strokeStyle = "#1e293b";
+  ctx.fillStyle = "#fbbf24";
+  ctx.beginPath();
+  ctx.roundRect(leftLegX - 5, 17 + legReach - stride * 0.32, 10, 6, 3);
+  ctx.roundRect(rightLegX - 3, 17 + legReach + stride * 0.32, 10, 6, 3);
+  ctx.fill();
+
+  const sleeveColor = isSwinging ? "#2dd4bf" : "#38bdf8";
+  const leftArmLift = jumping ? -8 : isSwinging ? -15 : falling ? -3 : moving ? stride * 0.45 : 0;
+  const rightArmLift = jumping ? -11 : isSwinging ? -12 : falling ? -3 : moving ? -stride * 0.45 : 0;
+  ctx.strokeStyle = "#12304a";
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.moveTo(-8, -4);
+  ctx.lineTo(-14, 2 + leftArmLift);
+  ctx.moveTo(8, -4);
+  ctx.lineTo(14, 2 + rightArmLift);
+  ctx.stroke();
+  ctx.strokeStyle = sleeveColor;
   ctx.lineWidth = 5;
-  const legSwing = p.grounded ? Math.sin(p.animPhase) * (Math.abs(p.vx) > 20 ? 7 : 0) : 5;
   ctx.beginPath();
-  ctx.moveTo(-5, 10);
-  ctx.lineTo(-7 - legSwing, 20);
-  ctx.moveTo(5, 10);
-  ctx.lineTo(7 + legSwing, 20);
+  ctx.moveTo(-8, -5);
+  ctx.lineTo(-14, 1 + leftArmLift);
+  ctx.moveTo(8, -5);
+  ctx.lineTo(14, 1 + rightArmLift);
   ctx.stroke();
 
-  // Body / Helmet Hero
-  ctx.fillStyle = p.attachedSwing ? "#06d6a0" : "#38bdf8";
+  ctx.fillStyle = "#f8fafc";
   ctx.beginPath();
-  ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+  ctx.arc(-15, 2 + leftArmLift, 3.5, 0, Math.PI * 2);
+  ctx.arc(15, 2 + rightArmLift, 3.5, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = "#ffffff";
-  ctx.lineWidth = 3;
+
+  // Explorer pack and reinforced suit
+  ctx.fillStyle = "#c2413b";
+  ctx.beginPath();
+  ctx.roundRect(-14 * p.facing, -5, 8, 15, 4);
+  ctx.fill();
+  const suitGradient = ctx.createLinearGradient(-12, -5, 12, 14);
+  suitGradient.addColorStop(0, isSwinging ? "#5eead4" : "#7dd3fc");
+  suitGradient.addColorStop(1, isSwinging ? "#0f766e" : "#2563eb");
+  ctx.fillStyle = suitGradient;
+  ctx.beginPath();
+  ctx.roundRect(-10, -6, 20, 22, 7);
+  ctx.fill();
+  ctx.strokeStyle = "#e0f2fe";
+  ctx.lineWidth = 2;
   ctx.stroke();
-
-  // Visor / Face
-  const eyeOffsetX = p.facing * 5;
-  ctx.fillStyle = "#0f172a";
+  ctx.fillStyle = "#fbbf24";
   ctx.beginPath();
-  ctx.roundRect(eyeOffsetX - 7, -7, 15, 9, 4);
+  ctx.roundRect(-2, -3, 5, 12, 2);
   ctx.fill();
 
-  // Glowing eyes
-  ctx.fillStyle = "#fde047";
+  // Helmet, glass visor, and expressive eyes
+  ctx.shadowColor = "#7dd3fc";
+  ctx.shadowBlur = 10;
+  ctx.fillStyle = "#f8fafc";
   ctx.beginPath();
-  ctx.arc(eyeOffsetX - 2, -2.5, 2.2, 0, Math.PI * 2);
-  ctx.arc(eyeOffsetX + 4, -2.5, 2.2, 0, Math.PI * 2);
+  ctx.arc(0, -13, 12, Math.PI, Math.PI * 2);
+  ctx.lineTo(12, -9);
+  ctx.quadraticCurveTo(0, -3, -12, -9);
+  ctx.closePath();
+  ctx.stroke();
   ctx.fill();
-
-  // Arm reaching up when swinging
-  if (p.attachedSwing) {
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 4;
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = "#12304a";
+  ctx.beginPath();
+  ctx.roundRect(-9, -12, 18, 8, 4);
+  ctx.fill();
+  if (blink) {
+    ctx.strokeStyle = "#fde68a";
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(0, -8);
-    ctx.lineTo(0, -p.radius - 6);
+    ctx.moveTo(-5, -8);
+    ctx.lineTo(-2, -8);
+    ctx.moveTo(3, -8);
+    ctx.lineTo(6, -8);
     ctx.stroke();
+  } else {
+    ctx.fillStyle = "#fde68a";
+    ctx.beginPath();
+    ctx.arc(-3.5, -8, 1.6, 0, Math.PI * 2);
+    ctx.arc(4.5, -8, 1.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.fillStyle = "#fb7185";
+  ctx.beginPath();
+  ctx.roundRect(-5, -22, 10, 4, 2);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.82)";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(-5, -20);
+  ctx.lineTo(5, -20);
+  ctx.stroke();
+
+  if (isSwinging) {
+    ctx.strokeStyle = "#f8fafc";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(3, -7);
+    ctx.lineTo(7, -24);
+    ctx.stroke();
+    ctx.fillStyle = "#fbbf24";
+    ctx.beginPath();
+    ctx.arc(7, -25, 3.2, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   ctx.restore();
