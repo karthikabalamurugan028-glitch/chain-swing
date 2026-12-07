@@ -20,6 +20,10 @@
           <span class="hud-label">SCORE</span>
           <span id="hud-score" class="hud-value">0</span>
         </div>
+        <div class="hud-pill coin-pill">
+          <span class="hud-label">COINS</span>
+          <span id="hud-coins" class="hud-value">0</span>
+        </div>
         <div class="hud-pill timer-pill">
           <span class="hud-label">TIME</span>
           <span id="hud-timer" class="hud-value">No Limit</span>
@@ -35,6 +39,7 @@
           <div class="progress-track">
             <div id="hud-progress-fill" class="progress-fill"></div>
           </div>
+          <div id="hud-powerups" class="powerup-tray" aria-label="Active power-ups"></div>
         </div>
         <div id="hud-swing-status" class="swing-badge status-ground">On Platform</div>
       </div>
@@ -56,6 +61,12 @@
 
       <!-- Toast Feedback Message -->
       <div id="feedback-banner" class="feedback-banner hidden" aria-live="assertive"></div>
+      <div id="achievement-notification" class="achievement-notification hidden" role="status" aria-live="polite"></div>
+      <div id="boss-health" class="boss-health hidden" role="status" aria-label="Boss health">
+        <span id="boss-name" class="boss-name">Storm Warden</span>
+        <div class="boss-health-track"><div id="boss-health-fill" class="boss-health-fill"></div></div>
+        <span id="boss-phase" class="boss-phase">CORE SHIELDED</span>
+      </div>
 
       <!-- Floating HUD Audio Mixer Popover -->
       <aside id="hud-audio-popover" class="audio-popover hidden" aria-label="Audio Controls">
@@ -89,6 +100,8 @@
               <button id="btn-levels" class="btn btn-secondary" type="button">LEVEL SELECT</button>
               <button id="btn-howto" class="btn btn-secondary" type="button">HOW TO PLAY</button>
               <button id="btn-settings" class="btn btn-secondary" type="button">⚙ SETTINGS</button>
+              <button id="btn-world-map" class="btn btn-secondary" type="button">🗺 WORLD MAP</button>
+              <button id="btn-customize" class="btn btn-secondary" type="button">🎭 CHARACTER</button>
             </div>
 
             <button id="btn-menu-sound" class="btn btn-outline menu-sound-toggle" type="button">🔊 Sound: ON</button>
@@ -198,6 +211,30 @@
         </div>
       </section>
 
+      <!-- ==================== WORLD MAP OVERLAY ==================== -->
+      <section id="screen-world-map" class="overlay-screen" aria-label="World Map">
+        <div class="panel-card wide-card">
+          <div class="panel-header">
+            <h2>World Map</h2>
+            <button id="btn-world-map-back" class="btn btn-small btn-outline" type="button">← Back</button>
+          </div>
+          <p class="muted-text">Explore the realms of the Chain Swing adventure.</p>
+          <div id="world-grid" class="world-grid"></div>
+        </div>
+      </section>
+
+      <!-- ==================== CHARACTER CUSTOMIZATION ==================== -->
+      <section id="screen-customize" class="overlay-screen" aria-label="Character Selection">
+        <div class="panel-card wide-card">
+          <div class="panel-header">
+            <h2>Choose Your Explorer</h2>
+            <button id="btn-customize-back" class="btn btn-small btn-outline" type="button">← Back</button>
+          </div>
+          <p class="muted-text">Unlock new suits by collecting coins across your adventure.</p>
+          <div id="character-grid" class="character-grid"></div>
+        </div>
+      </section>
+
       <!-- ==================== HOW TO PLAY OVERLAY ==================== -->
       <section id="screen-howto" class="overlay-screen" aria-label="How to Play">
         <div class="panel-card wide-card">
@@ -252,6 +289,10 @@
               <span id="val-menu-sfx" class="audio-pct">80%</span>
             </div>
           </div>
+          <div class="settings-options">
+            <button id="btn-settings-time-trial" class="setting-toggle" type="button">⏱ Time Trial: OFF</button>
+            <button id="btn-settings-wind" class="setting-toggle" type="button">🌬 Wind Challenge: ON</button>
+          </div>
         </div>
       </section>
 
@@ -277,6 +318,18 @@
               <input id="slider-pause-sfx" class="audio-slider" type="range" min="0" max="100" value="80" aria-label="SFX Volume" />
               <span id="val-pause-sfx" class="audio-pct">80%</span>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== BOSS CHALLENGE COMPLETE ==================== -->
+      <section id="screen-boss-complete" class="overlay-screen" aria-label="Boss Challenge Completed">
+        <div class="panel-card compact-card boss-complete-card">
+          <div class="status-pill victory-pill">⚔ CHALLENGE CLEARED</div>
+          <h2>Storm Warden Defeated!</h2>
+          <p class="muted-text">The citadel is open. Finish the level to claim your victory.</p>
+          <div class="menu-actions">
+            <button id="btn-boss-continue" class="btn btn-primary" type="button">Continue Adventure ➡</button>
           </div>
         </div>
       </section>
