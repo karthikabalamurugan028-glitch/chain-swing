@@ -80,8 +80,8 @@ chain-swing/
 
 ## Technology Details
 
-- **HTML5 & Canvas 2D API:** Custom procedural cartoon rendering (parallax clouds & mountains, canyon hazards, wind streaks, chains, animated hero character, particles, and victory confetti).
-- **CSS3:** Flexbox/Grid responsive layout with `100dvh` stage sizing, glassmorphic HUD, and mobile touch bar.
+- **HTML5 & Canvas 2D API:** Custom procedural environments with parallax scenery, twilight starfields, canyon hazards, metallic chain links, and a distinct explorer hero animated across idle, running, jumping, falling, swinging, and landing poses.
+- **CSS3:** Responsive Flexbox/Grid layout with a glassmorphic HUD, adaptive touch controls, keyboard focus states, and reduced-motion support.
 - **Vanilla JavaScript (ES6+):** Frame-rate-independent `requestAnimationFrame` delta-time loop with `1/120s` pendulum physics sub-stepping and Web Audio API synthesized sound effects. Zero external assets or build tools required.
 
 ---
