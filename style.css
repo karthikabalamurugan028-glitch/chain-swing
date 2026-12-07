@@ -340,6 +340,12 @@ input:focus-visible {
   display: flex;
 }
 
+#screen-menu,
+#screen-world-map,
+#screen-customize {
+  align-items: flex-start;
+}
+
 #screen-menu {
   background:
     linear-gradient(90deg, rgba(4, 17, 35, 0.3), rgba(4, 17, 35, 0.58)),
