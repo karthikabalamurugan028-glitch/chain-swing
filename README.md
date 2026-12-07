@@ -9,6 +9,7 @@ A colorful 2D HTML5 Canvas physics platformer where you use linked swings, pendu
 - **Game ID:** G0421
 - **Title:** Chain Swing
 - **Genre:** 2D Physics Platformer
+- **Start Screen:** Animated swinging-hero artwork, adventure scenery, direct play/level/help navigation, and dedicated audio settings.
 - **Objective:** Jump from cliff platforms, attach to overhead chain anchors, build pendulum momentum, transfer cleanly between linked swings, avoid moving blockers, wind currents, and timed barriers, and land safely on each destination platform.
 
 ---
