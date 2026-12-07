@@ -27,6 +27,16 @@ A colorful 2D HTML5 Canvas physics platformer where you use linked swings, pendu
   - Level completion bonus + speed efficiency bonus based on par time
 - **Progression:** Completing each level unlocks the next (`localStorage` persistence). Completing Level 4 unlocks the final victory celebration screen.
 
+## Adventure Systems
+
+- **Collectibles & Power-ups:** Gather coins, stars, and gems for score and lifetime coin totals. Shield, score-booster, and slow-motion pickups grant temporary effects shown in the HUD.
+- **Challenges:** Rotating hazards, crumbling platforms, portals, hidden secret routes, and the Storm Warden boss add optional and level-specific challenges. Defeating the boss unlocks its dedicated completion screen.
+- **Checkpoints:** Activate checkpoint markers to save progress locally. Continue from the menu or retry from the latest checkpoint; Restart returns to the level start.
+- **World Map & Character Suits:** The four existing levels are presented as worlds, unlocked in progression order. Collect coins to unlock and equip alternate explorer suits; selection is saved locally.
+- **Time Trial:** Enable the optional countdown in Settings. Best completion times are saved and displayed in the level, world, and completion screens.
+- **Achievements & Weather:** Unlock milestones such as First Swing, Coin Collector, Perfect Landing, Level Master, and Adventure Champion. Rain, fog, and storm effects add atmosphere, while the wind challenge can be disabled in Settings.
+- **Dynamic Skies:** Lighting shifts smoothly between day and night, with stars and a moon after dark. Chains, particles, and background effects are rendered on the existing Canvas.
+
 ---
 
 ## Controls
@@ -37,7 +47,7 @@ A colorful 2D HTML5 Canvas physics platformer where you use linked swings, pendu
 | `A` / `Left Arrow` | Move left / Pump swing backward |
 | `D` / `Right Arrow` | Move right / Pump swing forward |
 | `Space` | Jump (on platform) / Release (while swinging) |
-| `E` | Attach to nearby swing / Release |
+| `E` | Attach / release or transfer to another nearby chain |
 | `P` | Pause / Resume game |
 | `R` | Restart current level |
 
@@ -52,13 +62,13 @@ A colorful 2D HTML5 Canvas physics platformer where you use linked swings, pendu
 ## Level Descriptions
 
 1. **Level 1 – Swing Training (`Very Easy`)**  
-   Single-screen sunny meadow canyon with no timer pressure, contextual tutorial prompts, highlighted grab rings, and two linked swings to master attaching, pumping, releasing, and transferring.
+   Sunny meadow canyon with contextual tutorial prompts, highlighted grab rings, collectibles, and two linked swings to master attaching, pumping, releasing, and transferring.
 2. **Level 2 – Moving Blockers (`Easy to Medium`)**  
-   Side-scrolling sunset sandstone canyon featuring three linked swings, patrolling horizontal blockers between swing arcs, and a live timer.
+   Side-scrolling sunset sandstone canyon featuring three linked swings, patrolling blockers, rain, portals, and a live timer.
 3. **Level 3 – Wind & Momentum (`Medium`)**  
-   High-altitude alpine mountain gorge introducing tailwind updrafts, headwinds, elevated floating platforms, a moving platform, and four linked swings.
-4. **Level 4 – The Ultimate Chain Swing (`Medium to Challenging`)**  
-   Twilight storm chasm combining five connected swings, moving blockers, timed pulsing energy barriers, alternating gale tailwinds and headwinds, a moving rest ledge, and a final long swing to the Citadel.
+   High-altitude alpine gorge introducing tailwind updrafts, headwinds, elevated floating platforms, a moving platform, fog, secret areas, and four linked swings.
+4. **Level 4 – The Storm Citadel (`Medium to Challenging`)**
+   Stormy chasm combining five connected swings, moving blockers, timed barriers, a checkpoint, and the Storm Warden boss encounter.
 
 ---
 
