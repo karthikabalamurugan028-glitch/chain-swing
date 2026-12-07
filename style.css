@@ -310,6 +310,13 @@ input:focus-visible {
   display: flex;
 }
 
+#screen-menu {
+  background:
+    linear-gradient(90deg, rgba(4, 17, 35, 0.3), rgba(4, 17, 35, 0.58)),
+    radial-gradient(ellipse at 82% 32%, rgba(56, 189, 248, 0.12), transparent 56%);
+  backdrop-filter: blur(2px);
+}
+
 .menu-card,
 .panel-card {
   width: 100%;
@@ -379,6 +386,168 @@ input:focus-visible {
   font-size: 0.96rem;
   line-height: 1.45;
   margin-bottom: 22px;
+}
+
+.menu-layout {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  align-items: center;
+  gap: 28px;
+  max-width: 1040px;
+  padding: 32px;
+  text-align: left;
+  overflow: hidden;
+  border-color: rgba(186, 230, 253, 0.28);
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(45, 212, 191, 0.12), transparent 44%),
+    linear-gradient(145deg, rgba(10, 28, 51, 0.97), rgba(7, 18, 38, 0.96));
+}
+
+.menu-copy {
+  position: relative;
+  z-index: 1;
+}
+
+.menu-eyebrow {
+  margin: 0 0 8px;
+  color: #7dd3fc;
+  font-size: 0.7rem;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+}
+
+.menu-layout .game-title {
+  margin: 0 0 12px;
+  font-size: clamp(2.7rem, 5.2vw, 4.35rem);
+  line-height: 0.91;
+  letter-spacing: 0.055em;
+  filter: drop-shadow(0 6px 18px rgba(45, 212, 191, 0.17));
+}
+
+.menu-layout .game-subtitle {
+  max-width: 360px;
+  margin-bottom: 22px;
+  font-size: 1rem;
+}
+
+.menu-layout .menu-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.menu-layout .menu-actions .btn {
+  min-height: 48px;
+  padding: 11px 12px;
+  font-size: 0.86rem;
+  letter-spacing: 0.025em;
+}
+
+.menu-layout .menu-actions .btn-primary {
+  grid-column: 1 / -1;
+  min-height: 54px;
+  font-size: 0.98rem;
+  letter-spacing: 0.08em;
+}
+
+.menu-layout .menu-actions #btn-settings {
+  grid-column: 1 / -1;
+}
+
+.menu-layout .menu-actions .btn-secondary {
+  background: linear-gradient(145deg, rgba(56, 189, 248, 0.18), rgba(30, 64, 107, 0.4));
+  border-color: rgba(125, 211, 252, 0.32);
+}
+
+.menu-layout .menu-actions .btn-secondary:hover:not(:disabled) {
+  background: linear-gradient(145deg, rgba(56, 189, 248, 0.3), rgba(30, 64, 107, 0.55));
+  border-color: rgba(125, 211, 252, 0.65);
+}
+
+.menu-sound-toggle {
+  margin-top: 12px;
+  padding: 8px 12px;
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #c5d5e8;
+  font-size: 0.8rem;
+}
+
+.menu-art {
+  position: relative;
+  min-width: 0;
+  aspect-ratio: 560 / 390;
+  overflow: hidden;
+  border: 1px solid rgba(218, 245, 255, 0.4);
+  border-radius: 20px;
+  background: #79c8ec;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.3), inset 0 1px rgba(255, 255, 255, 0.5);
+  isolation: isolate;
+}
+
+.menu-art::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, transparent 62%, rgba(18, 35, 62, 0.28));
+  content: "";
+  pointer-events: none;
+}
+
+.menu-art svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.menu-swing-pivot {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: menu-swing 3.8s ease-in-out infinite alternate;
+}
+
+.menu-cloud {
+  transform-box: fill-box;
+  animation: menu-cloud-drift 8s ease-in-out infinite alternate;
+}
+
+.menu-cloud.cloud-b {
+  animation-duration: 10s;
+  animation-delay: -3s;
+}
+
+.menu-art-caption {
+  position: absolute;
+  right: 12px;
+  bottom: 11px;
+  z-index: 1;
+  padding: 6px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  background: rgba(15, 36, 61, 0.72);
+  color: #f8fafc;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.035em;
+  backdrop-filter: blur(8px);
+}
+
+@keyframes menu-swing {
+  from {
+    transform: rotate(-15deg);
+  }
+  to {
+    transform: rotate(15deg);
+  }
+}
+
+@keyframes menu-cloud-drift {
+  from {
+    transform: translateX(-8px);
+  }
+  to {
+    transform: translateX(10px);
+  }
 }
 
 .panel-header {
@@ -835,6 +1004,32 @@ input:focus-visible {
   }
 }
 
+@media (max-width: 760px) {
+  .menu-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    max-width: 540px;
+    padding: 20px;
+  }
+  .menu-art {
+    order: -1;
+    max-height: 260px;
+  }
+  .menu-copy {
+    text-align: center;
+  }
+  .menu-layout .game-title {
+    font-size: clamp(2.4rem, 11vw, 3.35rem);
+  }
+  .menu-layout .game-subtitle {
+    margin-right: auto;
+    margin-left: auto;
+  }
+  .menu-eyebrow {
+    text-align: center;
+  }
+}
+
 @media (max-width: 560px) {
   #game-shell {
     padding: 4px;
@@ -881,6 +1076,19 @@ input:focus-visible {
   .menu-card,
   .panel-card {
     padding: 16px 20px;
+  }
+  .menu-layout {
+    gap: 12px;
+    padding: 16px;
+  }
+  .menu-art {
+    max-height: 230px;
+  }
+  .menu-layout .game-title {
+    font-size: clamp(2rem, 7vh, 3rem);
+  }
+  .menu-layout .game-subtitle {
+    margin-bottom: 12px;
   }
   .game-subtitle {
     margin-bottom: 12px;
