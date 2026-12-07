@@ -942,6 +942,7 @@ function cacheDomElements() {
     menu: document.getElementById("screen-menu"),
     levels: document.getElementById("screen-levels"),
     howto: document.getElementById("screen-howto"),
+    settings: document.getElementById("screen-settings"),
     paused: document.getElementById("screen-pause"),
     levelComplete: document.getElementById("screen-complete"),
     gameover: document.getElementById("screen-gameover"),
@@ -961,9 +962,11 @@ function cacheDomElements() {
   dom.btnPlay = document.getElementById("btn-play");
   dom.btnLevels = document.getElementById("btn-levels");
   dom.btnHowto = document.getElementById("btn-howto");
+  dom.btnSettings = document.getElementById("btn-settings");
   dom.btnMenuSound = document.getElementById("btn-menu-sound");
   dom.btnLevelsBack = document.getElementById("btn-levels-back");
   dom.btnHowtoBack = document.getElementById("btn-howto-back");
+  dom.btnSettingsBack = document.getElementById("btn-settings-back");
   dom.btnResume = document.getElementById("btn-resume");
   dom.btnPauseRestart = document.getElementById("btn-pause-restart");
   dom.btnPauseMenu = document.getElementById("btn-pause-menu");
@@ -1628,6 +1631,11 @@ function setupMenuButtons() {
     setScreen("howto");
   });
 
+  dom.btnSettings.addEventListener("click", () => {
+    SoundManager.playClick();
+    setScreen("settings");
+  });
+
   dom.btnMenuSound.addEventListener("click", toggleSound);
   dom.btnHudSound.addEventListener("click", toggleSound);
 
@@ -1637,6 +1645,11 @@ function setupMenuButtons() {
   });
 
   dom.btnHowtoBack.addEventListener("click", () => {
+    SoundManager.playClick();
+    setScreen("menu");
+  });
+
+  dom.btnSettingsBack.addEventListener("click", () => {
     SoundManager.playClick();
     setScreen("menu");
   });
