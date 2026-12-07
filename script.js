@@ -843,6 +843,12 @@ const gameState = {
     swingStreak: 0,
     animPhase: 0,
     landSquash: 0,
+    landSquashVelocity: 0,
+    bodyTilt: 0,
+    poseJump: 0,
+    poseFall: 0,
+    poseSwing: 0,
+    trailTimer: 0,
     blinkTimer: 2.5
   },
 
@@ -852,6 +858,7 @@ const gameState = {
   barriers: [],
   windZones: [],
   particles: [],
+  playerTrail: [],
   popups: [],
   windStreaks: [],
   confetti: []
@@ -1193,6 +1200,7 @@ function loadLevel(levelIndex) {
   gameState.worldTime = 0;
   gameState.cameraX = 0;
   gameState.particles = [];
+  gameState.playerTrail = [];
   gameState.popups = [];
   gameState.confetti = [];
 
@@ -1265,6 +1273,12 @@ function loadLevel(levelIndex) {
   p.swingStreak = 0;
   p.animPhase = 0;
   p.landSquash = 0;
+  p.landSquashVelocity = 0;
+  p.bodyTilt = 0;
+  p.poseJump = 0;
+  p.poseFall = 0;
+  p.poseSwing = 0;
+  p.trailTimer = 0;
 
   // Reset transient inputs
   inputState.jumpPressed = false;
@@ -1322,6 +1336,97 @@ function spawnParticles(x, y, color, count = 10, speed = 150) {
       life: 0.45 + Math.random() * 0.35,
       maxLife: 0.8
     });
+  }
+}
+
+function spawnSwingSparks(x, y, color) {
+  gameState.particles.push({
+    x,
+    y,
+    vx: 0,
+    vy: 0,
+    size: 7,
+    color,
+    life: 0.24,
+    maxLife: 0.24,
+    shape: "ring"
+  });
+
+  for (let i = 0; i < 7; i++) {
+    const angle = (Math.PI * 2 * i) / 7 + Math.random() * 0.25;
+    const speed = 75 + Math.random() * 95;
+    gameState.particles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      size: 2 + Math.random() * 1.5,
+      color,
+      life: 0.2 + Math.random() * 0.1,
+      maxLife: 0.3,
+      shape: "spark"
+    });
+  }
+}
+
+function updatePlayerAnimation(dt) {
+  const p = gameState.player;
+  const airborne = !p.grounded && !p.attachedSwing;
+  const targets = {
+    jump: airborne && p.vy < -45 ? 1 : 0,
+    fall: airborne && p.vy > 45 ? 1 : 0,
+    swing: p.attachedSwing ? 1 : 0
+  };
+  const blend = 1 - Math.exp(-dt * 13);
+
+  p.poseJump += (targets.jump - p.poseJump) * blend;
+  p.poseFall += (targets.fall - p.poseFall) * blend;
+  p.poseSwing += (targets.swing - p.poseSwing) * blend;
+
+  let targetTilt = 0;
+  if (p.attachedSwing) {
+    const dx = p.x - p.attachedSwing.x;
+    const dy = p.y - p.attachedSwing.y;
+    targetTilt = -Math.atan2(dx, dy) * 0.62 + Math.atan2(p.vy, p.vx || 0.001) * 0.1;
+    targetTilt = Math.max(-0.85, Math.min(0.85, targetTilt));
+  } else if (airborne) {
+    targetTilt = Math.max(-0.38, Math.min(0.38, p.vx * 0.00045 + p.vy * 0.00008));
+  }
+  const angleDelta = Math.atan2(Math.sin(targetTilt - p.bodyTilt), Math.cos(targetTilt - p.bodyTilt));
+  p.bodyTilt += angleDelta * (1 - Math.exp(-dt * 12));
+
+  p.landSquashVelocity -= (p.landSquash * 92 + p.landSquashVelocity * 17) * dt;
+  p.landSquash += p.landSquashVelocity * dt;
+  p.landSquash = Math.max(-0.07, Math.min(0.22, p.landSquash));
+  if (Math.abs(p.landSquash) < 0.001 && Math.abs(p.landSquashVelocity) < 0.01) {
+    p.landSquash = 0;
+    p.landSquashVelocity = 0;
+  }
+}
+
+function updatePlayerTrail(dt) {
+  const p = gameState.player;
+  const speed = Math.hypot(p.vx, p.vy);
+  const active = (p.attachedSwing && speed > 120) || (!p.grounded && speed > 360);
+  p.trailTimer = Math.max(0, p.trailTimer - dt);
+
+  if (active && p.trailTimer === 0) {
+    gameState.playerTrail.push({
+      x: p.x - p.vx * 0.055,
+      y: p.y - p.vy * 0.055,
+      angle: Math.atan2(p.vy, p.vx),
+      life: 0.2,
+      maxLife: 0.2,
+      color: p.attachedSwing ? "#5eead4" : "#7dd3fc",
+      size: 9 + Math.min(5, speed * 0.006)
+    });
+    if (gameState.playerTrail.length > 7) gameState.playerTrail.shift();
+    p.trailTimer = 0.035;
+  }
+
+  for (let i = gameState.playerTrail.length - 1; i >= 0; i--) {
+    gameState.playerTrail[i].life -= dt;
+    if (gameState.playerTrail[i].life <= 0) gameState.playerTrail.splice(i, 1);
   }
 }
 
@@ -1667,6 +1772,7 @@ function attachToSwing(swing) {
 
   SoundManager.playAttach();
   spawnParticles(p.x, p.y, "#ffd166", 12, 160);
+  spawnSwingSparks(p.x, p.y, "#fde68a");
 
   if (!p.visitedSwings.has(swing.id)) {
     p.visitedSwings.add(swing.id);
@@ -1716,6 +1822,7 @@ function releaseFromSwing() {
   p.attachedSwing = null;
   SoundManager.playRelease();
   spawnParticles(p.x, p.y, "#38bdf8", 8, 120);
+  spawnSwingSparks(p.x, p.y, "#7dd3fc");
 }
 
 function getWindAtPlayer() {
@@ -2023,7 +2130,7 @@ function resolvePlatformCollisions() {
       p.y = plat.y - p.radius;
       if (!wasGrounded && p.vy > 180) {
         SoundManager.playLand();
-        p.landSquash = 0.22;
+        p.landSquashVelocity = Math.max(p.landSquashVelocity, 2.4);
         spawnParticles(p.x, plat.y, "#cbd5e1", 7, 90);
       }
       p.vy = 0;
@@ -2353,7 +2460,8 @@ function renderGame() {
   // 8. Swing Anchors & Chains
   drawSwings(ctx);
 
-  // 9. Player Character
+  // 9. Motion trail and player character
+  drawPlayerTrail(ctx);
   drawPlayer(ctx);
 
   // 10. Particles & Floating Score Popups
@@ -2758,36 +2866,28 @@ function drawSwings(ctx) {
 
 function drawPlayer(ctx) {
   const p = gameState.player;
-  const isSwinging = Boolean(p.attachedSwing);
+  const swingPose = p.poseSwing;
+  const jumpPose = p.poseJump;
+  const fallPose = p.poseFall;
   const moving = p.grounded && Math.abs(p.vx) > 35;
-  const airborne = !p.grounded && !isSwinging;
-  const jumping = airborne && p.vy < -90;
-  const falling = airborne && p.vy > 100;
   const idle = p.grounded && !moving;
   const stride = moving ? Math.sin(p.animPhase) : 0;
-  const tuck = isSwinging ? Math.sin(gameState.worldTime * 8) * 2 : 0;
+  const tuck = Math.sin(gameState.worldTime * 8) * 2 * swingPose;
   const bob = idle ? Math.sin(gameState.worldTime * 3.2) * 1.3 : 0;
   const blink = (gameState.worldTime + 0.35) % 4.1 < 0.14;
 
   ctx.save();
   ctx.translate(p.x, p.y);
+  ctx.rotate(p.bodyTilt);
 
-  let tilt = 0;
-  if (isSwinging) {
-    tilt = Math.atan2(p.x - p.attachedSwing.x, p.y - p.attachedSwing.y) * -0.55;
-  } else if (airborne) {
-    tilt = Math.max(-0.32, Math.min(0.32, p.vx * 0.00055));
-  }
-  ctx.rotate(tilt);
-
-  const stretch = jumping ? 0.06 : falling ? -0.03 : 0;
+  const stretch = jumpPose * 0.06 - fallPose * 0.03;
   const squashX = 1 + p.landSquash - stretch;
   const squashY = 1 - p.landSquash * 0.8 + stretch;
   ctx.scale(squashX, squashY);
   ctx.translate(0, bob);
 
   const scarfDir = p.vx !== 0 ? -Math.sign(p.vx) : -p.facing;
-  const flutter = Math.sin(gameState.worldTime * (isSwinging ? 20 : 13)) * (isSwinging ? 7 : 4);
+  const flutter = Math.sin(gameState.worldTime * (13 + swingPose * 7)) * (4 + swingPose * 3);
   ctx.fillStyle = "#fb7185";
   ctx.beginPath();
   ctx.moveTo(-5, -12);
@@ -2800,7 +2900,7 @@ function drawPlayer(ctx) {
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  const legReach = jumping ? 5 : falling ? 8 : isSwinging ? 6 + tuck : 0;
+  const legReach = jumpPose * 5 + fallPose * 8 + swingPose * (6 + tuck);
   const leftLegX = moving ? -5 - stride * 0.58 : -6;
   const rightLegX = moving ? 5 + stride * 0.58 : 6;
   ctx.lineCap = "round";
@@ -2822,9 +2922,9 @@ function drawPlayer(ctx) {
   ctx.roundRect(rightLegX - 3, 17 + legReach + stride * 0.32, 10, 6, 3);
   ctx.fill();
 
-  const sleeveColor = isSwinging ? "#2dd4bf" : "#38bdf8";
-  const leftArmLift = jumping ? -8 : isSwinging ? -15 : falling ? -3 : moving ? stride * 0.45 : 0;
-  const rightArmLift = jumping ? -11 : isSwinging ? -12 : falling ? -3 : moving ? -stride * 0.45 : 0;
+  const sleeveColor = swingPose > 0.5 ? "#2dd4bf" : "#38bdf8";
+  const leftArmLift = -jumpPose * 8 - swingPose * 15 - fallPose * 3 + (moving ? stride * 0.45 : 0);
+  const rightArmLift = -jumpPose * 11 - swingPose * 12 - fallPose * 3 - (moving ? stride * 0.45 : 0);
   ctx.strokeStyle = "#12304a";
   ctx.lineWidth = 8;
   ctx.beginPath();
@@ -2854,8 +2954,8 @@ function drawPlayer(ctx) {
   ctx.roundRect(-14 * p.facing, -5, 8, 15, 4);
   ctx.fill();
   const suitGradient = ctx.createLinearGradient(-12, -5, 12, 14);
-  suitGradient.addColorStop(0, isSwinging ? "#5eead4" : "#7dd3fc");
-  suitGradient.addColorStop(1, isSwinging ? "#0f766e" : "#2563eb");
+  suitGradient.addColorStop(0, swingPose > 0.5 ? "#5eead4" : "#7dd3fc");
+  suitGradient.addColorStop(1, swingPose > 0.5 ? "#0f766e" : "#2563eb");
   ctx.fillStyle = suitGradient;
   ctx.beginPath();
   ctx.roundRect(-10, -6, 20, 22, 7);
@@ -2912,7 +3012,7 @@ function drawPlayer(ctx) {
   ctx.lineTo(5, -20);
   ctx.stroke();
 
-  if (isSwinging) {
+  if (swingPose > 0.35) {
     ctx.strokeStyle = "#f8fafc";
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -2928,14 +3028,48 @@ function drawPlayer(ctx) {
   ctx.restore();
 }
 
+function drawPlayerTrail(ctx) {
+  for (const mark of gameState.playerTrail) {
+    const lifeRatio = Math.max(0, mark.life / mark.maxLife);
+    ctx.save();
+    ctx.globalAlpha = lifeRatio * 0.35;
+    ctx.translate(mark.x, mark.y);
+    ctx.rotate(mark.angle);
+    ctx.fillStyle = mark.color;
+    ctx.shadowColor = mark.color;
+    ctx.shadowBlur = 7;
+    ctx.beginPath();
+    ctx.ellipse(-mark.size * 0.3, 0, mark.size * lifeRatio, mark.size * 0.55 * lifeRatio, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
 function drawParticlesAndPopups(ctx) {
   for (const pt of gameState.particles) {
     ctx.save();
     ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
-    ctx.fillStyle = pt.color;
-    ctx.beginPath();
-    ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
-    ctx.fill();
+    if (pt.shape === "ring") {
+      const progress = 1 - pt.life / pt.maxLife;
+      ctx.strokeStyle = pt.color;
+      ctx.lineWidth = Math.max(0.8, 2.4 * (1 - progress));
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.size + progress * 22, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (pt.shape === "spark") {
+      ctx.strokeStyle = pt.color;
+      ctx.lineWidth = Math.max(0.8, pt.size * (pt.life / pt.maxLife));
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(pt.x, pt.y);
+      ctx.lineTo(pt.x - pt.vx * 0.035, pt.y - pt.vy * 0.035);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -3003,14 +3137,12 @@ function gameLoop(timestamp) {
   if (gameState.status === "playing") {
     gameState.timer += dt;
 
-    if (gameState.player.landSquash > 0) {
-      gameState.player.landSquash = Math.max(0, gameState.player.landSquash - dt * 1.4);
-    }
-
     updateSwingsAndWorld(dt);
     updatePlayerMovement(dt);
     applyGravityAndPhysics(dt);
     resolvePlatformCollisions();
+    updatePlayerAnimation(dt);
+    updatePlayerTrail(dt);
 
     if (gameState.status === "playing") {
       checkObstacleCollisions();
