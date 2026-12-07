@@ -77,29 +77,112 @@
 
       <!-- ==================== MAIN MENU OVERLAY ==================== -->
       <section id="screen-menu" class="overlay-screen active" aria-label="Main Menu">
-        <div class="menu-card">
-          <div class="game-badge">G0421 • PHYSICS PLATFORMER</div>
-          <h1 class="game-title">CHAIN SWING</h1>
-          <p class="game-subtitle">Use linked swings, momentum, and timing to cross perilous canyons.</p>
+        <div class="menu-card menu-layout">
+          <div class="menu-copy">
+            <div class="game-badge">G0421 • PHYSICS ADVENTURE</div>
+            <p class="menu-eyebrow">A MOMENTUM-FUELED JOURNEY</p>
+            <h1 class="game-title">CHAIN<br />SWING</h1>
+            <p class="game-subtitle">Catch the chain. Find your rhythm. Swing beyond the edge.</p>
 
-          <div class="menu-actions">
-            <button id="btn-play" class="btn btn-primary" type="button">▶ Play Game</button>
-            <button id="btn-levels" class="btn btn-secondary" type="button">🗺 Level Selection</button>
-            <button id="btn-howto" class="btn btn-secondary" type="button">❓ How to Play</button>
-            <button id="btn-menu-sound" class="btn btn-outline" type="button">🔊 Sound: ON</button>
+            <div class="menu-actions">
+              <button id="btn-play" class="btn btn-primary" type="button">▶ PLAY GAME</button>
+              <button id="btn-levels" class="btn btn-secondary" type="button">LEVEL SELECT</button>
+              <button id="btn-howto" class="btn btn-secondary" type="button">HOW TO PLAY</button>
+              <button id="btn-settings" class="btn btn-secondary" type="button">⚙ SETTINGS</button>
+            </div>
+
+            <button id="btn-menu-sound" class="btn btn-outline menu-sound-toggle" type="button">🔊 Sound: ON</button>
           </div>
 
-          <div class="audio-controls-box" aria-label="Audio Settings">
-            <div class="audio-row">
-              <button id="btn-menu-music-toggle" class="audio-toggle-btn" type="button">🎵 Music: ON</button>
-              <input id="slider-menu-music" class="audio-slider" type="range" min="0" max="100" value="65" aria-label="Music Volume" />
-              <span id="val-menu-music" class="audio-pct">65%</span>
-            </div>
-            <div class="audio-row">
-              <button id="btn-menu-sfx-toggle" class="audio-toggle-btn" type="button">🔊 SFX: ON</button>
-              <input id="slider-menu-sfx" class="audio-slider" type="range" min="0" max="100" value="80" aria-label="SFX Volume" />
-              <span id="val-menu-sfx" class="audio-pct">80%</span>
-            </div>
+          <div class="menu-art" aria-hidden="true">
+            <svg viewBox="0 0 560 390" role="presentation">
+              <defs>
+                <linearGradient id="menu-sky" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#57c7f5" />
+                  <stop offset="0.62" stop-color="#b5ecff" />
+                  <stop offset="1" stop-color="#f8c783" />
+                </linearGradient>
+                <linearGradient id="menu-mountain" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#8b9ef5" />
+                  <stop offset="1" stop-color="#4f5caa" />
+                </linearGradient>
+                <linearGradient id="menu-cliff" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#805a52" />
+                  <stop offset="1" stop-color="#302d4d" />
+                </linearGradient>
+                <linearGradient id="menu-suit" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#7de8e0" />
+                  <stop offset="1" stop-color="#1685b7" />
+                </linearGradient>
+                <radialGradient id="menu-sun-glow">
+                  <stop offset="0" stop-color="#fff5c3" stop-opacity="0.85" />
+                  <stop offset="1" stop-color="#fff5c3" stop-opacity="0" />
+                </radialGradient>
+                <filter id="menu-glow" x="-80%" y="-80%" width="260%" height="260%">
+                  <feGaussianBlur stdDeviation="7" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+              </defs>
+              <rect width="560" height="390" rx="22" fill="url(#menu-sky)" />
+              <circle cx="442" cy="93" r="87" fill="url(#menu-sun-glow)" />
+              <circle cx="442" cy="93" r="34" fill="#fff1ae" />
+              <path d="M0 209 82 128l54 47 82-105 108 122 73-69 161 88v78H0Z" fill="url(#menu-mountain)" opacity=".72" />
+              <path d="m218 70 27 30-25-8-17 16zM400 131l20 22-18-6-12 9z" fill="#f3f6ff" opacity=".82" />
+              <path d="M0 237 88 182l70 56 93-83 92 79 82-56 135 69v69H0Z" fill="#486c9b" opacity=".72" />
+              <g class="menu-cloud cloud-a" fill="#fff" opacity=".88">
+                <ellipse cx="92" cy="105" rx="43" ry="15" />
+                <circle cx="75" cy="100" r="18" />
+                <circle cx="99" cy="92" r="23" />
+                <circle cx="119" cy="102" r="16" />
+              </g>
+              <g class="menu-cloud cloud-b" fill="#fff" opacity=".75">
+                <ellipse cx="368" cy="172" rx="35" ry="12" />
+                <circle cx="354" cy="167" r="15" />
+                <circle cx="375" cy="160" r="19" />
+                <circle cx="393" cy="169" r="13" />
+              </g>
+              <path d="M275 0v51" stroke="#394a68" stroke-width="9" />
+              <circle cx="275" cy="54" r="12" fill="#fbbf24" stroke="#fff4c2" stroke-width="4" />
+              <g transform="translate(275 54)">
+                <g class="menu-swing-pivot">
+                  <path d="M0 0v167" stroke="#253954" stroke-width="9" stroke-linecap="round" />
+                  <path d="M0 0v167" stroke="#dbeafe" stroke-width="4" stroke-dasharray="4 7" stroke-linecap="round" />
+                  <path d="M0 0v167" stroke="#fff" stroke-width="1.5" stroke-dasharray="2 9" opacity=".8" />
+                  <g transform="translate(0 167)">
+                    <circle r="11" fill="#fbbf24" stroke="#fff" stroke-width="3" />
+                    <path d="M-5-3a6 6 0 0 1 11 0v5H-5z" fill="#263951" />
+                  </g>
+                  <g transform="translate(0 199)">
+                    <path d="M-7 12-15 33M7 12 16 31" fill="none" stroke="#172554" stroke-width="9" stroke-linecap="round" />
+                    <path d="m-20 30 12 2-2 7h-13zM10 31l12-2 3 8-14 1z" fill="#ffc857" />
+                    <path d="M-14-2-26 7M12-3 3-25" fill="none" stroke="#135879" stroke-width="8" stroke-linecap="round" />
+                    <path d="M-14-2-26 7M12-3 3-25" fill="none" stroke="url(#menu-suit)" stroke-width="5" stroke-linecap="round" />
+                    <rect x="-12" y="-8" width="25" height="29" rx="9" fill="url(#menu-suit)" stroke="#e8ffff" stroke-width="2" />
+                    <path d="M-12 0h24M0-5v21" stroke="#fbbf24" stroke-width="3" />
+                    <rect x="-18" y="-9" width="8" height="18" rx="4" fill="#e5675c" />
+                    <path d="M-1-23a15 15 0 0 1 30 0v8H-1z" fill="#f8fafc" stroke="#d8f6ff" stroke-width="2" />
+                    <rect x="1" y="-25" width="25" height="12" rx="6" fill="#17344f" />
+                    <circle cx="9" cy="-19" r="2" fill="#fde68a" />
+                    <circle cx="18" cy="-19" r="2" fill="#fde68a" />
+                    <path d="M-13-7q-20-9-33-2 13 3 25 10" fill="#fb7185" stroke="#fff" stroke-opacity=".6" stroke-width="2" />
+                    <path d="M-9-12q12-4 22 0" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="2" />
+                  </g>
+                </g>
+              </g>
+              <g class="menu-platforms">
+                <path d="M0 302h132v88H0zM430 302h130v88H430z" fill="url(#menu-cliff)" />
+                <path d="M0 299h132v13H0zM430 299h130v13H430z" fill="#34d399" />
+                <path d="M0 301h132M430 301h130" stroke="#c7ffe6" stroke-width="3" opacity=".9" />
+                <path d="M24 326h62M459 333h67M444 351h82" stroke="#c7d2fe" stroke-opacity=".17" stroke-width="3" />
+              </g>
+              <path d="M205 345q70 28 142 0" fill="none" stroke="#bcecff" stroke-opacity=".55" stroke-width="3" stroke-dasharray="7 9" />
+              <circle cx="155" cy="272" r="4" fill="#fff2a8" filter="url(#menu-glow)" />
+              <circle cx="402" cy="250" r="3" fill="#fff" filter="url(#menu-glow)" />
+            </svg>
+            <span class="menu-art-caption">Momentum is your greatest ally</span>
           </div>
         </div>
       </section>
@@ -144,6 +227,29 @@
             <div class="howto-box">
               <h3>⚡ Tips &amp; Scoring</h3>
               <p>Watch for wind currents (colored chevrons), moving blockers, and pulsing timed barriers. Pump from the side arc, release near the forward-upward arc for maximum distance, and chain transfers for escalating bonus points!</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SETTINGS OVERLAY ==================== -->
+      <section id="screen-settings" class="overlay-screen" aria-label="Settings">
+        <div class="panel-card compact-card">
+          <div class="panel-header">
+            <h2>Settings</h2>
+            <button id="btn-settings-back" class="btn btn-small btn-outline" type="button">← Back</button>
+          </div>
+          <p class="muted-text">Tune the soundtrack and in-game sound effects.</p>
+          <div class="audio-controls-box" aria-label="Audio Settings">
+            <div class="audio-row">
+              <button id="btn-menu-music-toggle" class="audio-toggle-btn" type="button">🎵 Music: ON</button>
+              <input id="slider-menu-music" class="audio-slider" type="range" min="0" max="100" value="65" aria-label="Music Volume" />
+              <span id="val-menu-music" class="audio-pct">65%</span>
+            </div>
+            <div class="audio-row">
+              <button id="btn-menu-sfx-toggle" class="audio-toggle-btn" type="button">🔊 SFX: ON</button>
+              <input id="slider-menu-sfx" class="audio-slider" type="range" min="0" max="100" value="80" aria-label="SFX Volume" />
+              <span id="val-menu-sfx" class="audio-pct">80%</span>
             </div>
           </div>
         </div>
