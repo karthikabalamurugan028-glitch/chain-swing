@@ -2261,7 +2261,7 @@ function attachToSwing(swing) {
   }
 
   SoundManager.playAttach();
-  spawnParticles(p.x, p.y, "#ffd166", 12, 160);
+  spawnParticles(p.x, p.y, "#ffd166", 18, 190);
   spawnSwingSparks(p.x, p.y, "#fde68a");
 
   if (!p.visitedSwings.has(swing.id)) {
@@ -2311,7 +2311,7 @@ function releaseFromSwing() {
 
   p.attachedSwing = null;
   SoundManager.playRelease();
-  spawnParticles(p.x, p.y, "#38bdf8", 8, 120);
+  spawnParticles(p.x, p.y, "#38bdf8", 14, 155);
   spawnSwingSparks(p.x, p.y, "#7dd3fc");
 }
 
