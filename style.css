@@ -172,6 +172,13 @@ body {
   background: linear-gradient(90deg, #2dd4bf, #38bdf8 56%, #fbbf24);
   box-shadow: 0 0 12px rgba(45, 212, 191, 0.48);
   transition: width 0.22s ease-out;
+  background-size: 28px 100%;
+  animation: progressSheen 2.2s linear infinite;
+}
+
+@keyframes progressSheen {
+  from { background-position: 0 0; }
+  to { background-position: 28px 0; }
 }
 
 .swing-badge {
