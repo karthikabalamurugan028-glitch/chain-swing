@@ -1824,9 +1824,9 @@ function updatePlayerAnimation(dt) {
     targetTilt = Math.max(-0.38, Math.min(0.38, p.vx * 0.00045 + p.vy * 0.00008));
   }
   const angleDelta = Math.atan2(Math.sin(targetTilt - p.bodyTilt), Math.cos(targetTilt - p.bodyTilt));
-  p.bodyTilt += angleDelta * (1 - Math.exp(-dt * 12));
+  p.bodyTilt += angleDelta * (1 - Math.exp(-dt * 15));
 
-  p.landSquashVelocity -= (p.landSquash * 92 + p.landSquashVelocity * 17) * dt;
+  p.landSquashVelocity -= (p.landSquash * 105 + p.landSquashVelocity * 19) * dt;
   p.landSquash += p.landSquashVelocity * dt;
   p.landSquash = Math.max(-0.07, Math.min(0.22, p.landSquash));
   if (Math.abs(p.landSquash) < 0.001 && Math.abs(p.landSquashVelocity) < 0.01) {
