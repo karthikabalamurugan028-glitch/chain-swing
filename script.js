@@ -3798,6 +3798,8 @@ function drawSwings(ctx) {
     const endY = isAttached ? p.y : swing.y + Math.cos(swing.idleAngle) * swing.length;
 
     ctx.save();
+    ctx.shadowColor = isAttached ? "#5eead4" : "rgba(148, 163, 184, 0.65)";
+    ctx.shadowBlur = isAttached ? 18 : 6;
 
     // Overhead support bracket / sky beam
     ctx.strokeStyle = "#475569";
