@@ -555,8 +555,10 @@ const SoundManager = {
 
   playAttach() {
     // Metallic chain link clink + mechanical catch
+    // Phase 22: brighter, layered catch response
     this.playTone({ freq: 1320, endFreq: 980, duration: 0.07, type: "triangle", volume: 0.18 });
     this.playTone({ freq: 2140, endFreq: 1680, duration: 0.085, type: "sine", volume: 0.14, delay: 0.015 });
+    this.playTone({ freq: 2640, endFreq: 1980, duration: 0.06, type: "triangle", volume: 0.07, delay: 0.03 });
     this.playTone({ freq: 3120, endFreq: 2400, duration: 0.055, type: "square", volume: 0.05, delay: 0.02 });
     this.playNoise({ filterType: "bandpass", freq: 2800, q: 2.5, duration: 0.05, volume: 0.1 });
   },
