@@ -379,6 +379,7 @@ const SoundManager = {
     if (!this.ctx || !this.musicEnabled || this.musicState === "stopped") return;
     if (this.ctx.state !== "running") return;
 
+    // Phase 21: adaptive four-level soundtrack mood
     const lookaheadSec = 0.14;
     const tempoMap = { 1: 126, 2: 132, 3: 136, 4: 142 };
     const bpm =
