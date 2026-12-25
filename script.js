@@ -3882,6 +3882,19 @@ function drawPlayer(ctx) {
   ctx.translate(p.x, p.y);
   ctx.rotate(p.bodyTilt);
 
+  // Phase 01: aerodynamic explorer silhouette
+  ctx.save();
+  ctx.translate(-p.facing * 8, -2);
+  ctx.rotate(-p.facing * 0.12);
+  ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+  ctx.beginPath();
+  ctx.moveTo(0, -7);
+  ctx.lineTo(-p.facing * 8, 5);
+  ctx.lineTo(-p.facing * 3, 11);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
   if (gameState.powerups.shield > 0) {
     const pulse = 1 + Math.sin(gameState.worldTime * 8) * 0.045;
     ctx.save();
@@ -3938,6 +3951,11 @@ function drawPlayer(ctx) {
   ctx.beginPath();
   ctx.roundRect(leftLegX - 5, 17 + legReach - stride * 0.32, 10, 6, 3);
   ctx.roundRect(rightLegX - 3, 17 + legReach + stride * 0.32, 10, 6, 3);
+  ctx.fill();
+  ctx.fillStyle = "#fb7185";
+  ctx.beginPath();
+  ctx.roundRect(leftLegX - 6, 21 + legReach - stride * 0.32, 12, 3, 2);
+  ctx.roundRect(rightLegX - 4, 21 + legReach + stride * 0.32, 12, 3, 2);
   ctx.fill();
 
   const sleeveColor = swingPose > 0.5 ? "#2dd4bf" : skin.suitStart;
