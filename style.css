@@ -412,7 +412,11 @@ input:focus-visible {
 
 .victory-card {
   max-width: 540px;
-  border-color: rgba(255, 183, 3, 0.45);
+  border-color: rgba(255, 183, 3, 0.62);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(250, 204, 21, 0.22), transparent 58%),
+    linear-gradient(150deg, rgba(17, 39, 68, 0.98), rgba(7, 18, 38, 0.97));
+  box-shadow: 0 30px 90px rgba(1,8,24,.72), 0 0 44px rgba(250,204,21,.14);
 }
 
 .game-badge {
