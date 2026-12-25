@@ -441,8 +441,10 @@ input:focus-visible {
   overflow: hidden;
   border-color: rgba(186, 230, 253, 0.28);
   background:
-    radial-gradient(ellipse at 100% 0%, rgba(45, 212, 191, 0.12), transparent 44%),
+    radial-gradient(ellipse at 100% 0%, rgba(45, 212, 191, 0.18), transparent 44%),
+    radial-gradient(ellipse at 0% 100%, rgba(249, 115, 22, 0.08), transparent 38%),
     linear-gradient(145deg, rgba(10, 28, 51, 0.97), rgba(7, 18, 38, 0.96));
+  box-shadow: 0 32px 90px rgba(1, 8, 24, 0.68), inset 0 1px rgba(255, 255, 255, 0.09);
 }
 
 .menu-copy {
