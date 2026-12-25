@@ -4016,6 +4016,10 @@ function drawPlayer(ctx) {
   ctx.stroke();
   ctx.fill();
   ctx.shadowBlur = 0;
+  ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+  ctx.beginPath();
+  ctx.ellipse(-6, -15, 3.2, 1.4, -0.45, 0, Math.PI * 2);
+  ctx.fill();
   ctx.fillStyle = "#12304a";
   ctx.beginPath();
   ctx.roundRect(-9, -12, 18, 8, 4);
