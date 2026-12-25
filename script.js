@@ -3310,6 +3310,18 @@ function drawClouds(ctx, cloudColor) {
     ctx.arc(cx + 52, cy, 24, 0, Math.PI * 2);
     ctx.fill();
   }
+  // Phase 06: drifting high-altitude sky ribbons
+  ctx.globalAlpha = 0.18;
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 3; i++) {
+    const y = 38 + i * 27;
+    const x = ((gameState.worldTime * (8 + i * 3) + i * 310) % (VIRTUAL_WIDTH + 260)) - 130;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + 55, y - 8, x + 115, y + 2);
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
