@@ -106,6 +106,16 @@ Because the game uses zero external dependencies or network fetches:
    - **VS Code Live Server:** Right-click `index.html` → **Open with Live Server**.
    - **Node (`npx serve`):** Run `npx serve .` in the `chain-swing` directory and open the shown `http://localhost:...` URL.
 
+## Professional Enhancement Pass
+
+The 25-phase visual and UX enhancement pass preserves the existing levels, pendulum physics, collision systems, progression, and Web Audio engine. Recent validation targets:
+
+- Verify all four levels load and complete with existing unlock progression.
+- Verify attach, release, transfer, jump, pause, restart, and checkpoint flows.
+- Verify menu, level selection, pause, completion, and game-over overlays at desktop and mobile sizes.
+- Verify Live Server loads `index.html`, `style.css`, `script.js`, and local assets without console errors.
+- Verify reduced-motion and small-screen responsive layouts.
+
 ---
 
 ## Publishing on GitHub Pages
