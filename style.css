@@ -375,6 +375,14 @@ input:focus-visible {
   box-shadow: 0 28px 80px rgba(1, 8, 24, 0.72), 0 0 38px rgba(250, 204, 21, 0.08);
 }
 
+#screen-gameover .compact-card {
+  border-color: rgba(251, 113, 133, 0.48);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(251, 113, 133, 0.16), transparent 56%),
+    linear-gradient(150deg, rgba(57, 30, 55, 0.98), rgba(7, 18, 38, 0.97));
+  box-shadow: 0 28px 80px rgba(1,8,24,.72), 0 0 36px rgba(251,113,133,.12);
+}
+
 .menu-card,
 .panel-card {
   width: 100%;
