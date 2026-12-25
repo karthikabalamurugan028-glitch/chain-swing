@@ -3413,6 +3413,13 @@ function drawPlatforms(ctx, cfg) {
     // Subtle stone shading
     ctx.fillStyle = "rgba(0, 0, 0, 0.18)";
     ctx.fillRect(plat.x + 12, plat.y + 24, plat.w - 24, Math.max(0, plat.h - 32));
+    // Phase 10: premium bevel and anchor details
+    ctx.fillStyle = "rgba(226, 232, 240, 0.22)";
+    for (let rx = plat.x + 18; rx < plat.x + plat.w - 12; rx += 34) {
+      ctx.beginPath();
+      ctx.arc(rx, plat.y + 36, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // Top turf / cap
     const turfGradient = ctx.createLinearGradient(0, plat.y, 0, plat.y + 16);
