@@ -1542,6 +1542,34 @@ input:focus-visible {
   }
 }
 
+@media (max-width: 420px) {
+  .overlay-screen {
+    padding: 10px;
+  }
+  .menu-layout .menu-actions {
+    grid-template-columns: 1fr;
+  }
+  .menu-layout .menu-actions .btn,
+  .menu-layout .menu-actions #btn-settings,
+  .menu-layout .menu-actions #btn-continue {
+    grid-column: 1;
+  }
+  .hud-left {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .hud-pill {
+    flex: 1 1 0;
+  }
+  .hud-right {
+    margin-left: auto;
+  }
+  .panel-card,
+  .menu-card {
+    border-radius: 18px;
+  }
+}
+
 @media (max-height: 620px) and (orientation: landscape) {
   #game-shell {
     padding: 3px 6px;
@@ -1567,6 +1595,7 @@ input:focus-visible {
   .menu-layout .game-title {
     font-size: clamp(2rem, 7vh, 3rem);
   }
+
   .menu-layout .game-subtitle {
     margin-bottom: 12px;
   }
