@@ -1283,10 +1283,19 @@ function saveProgress() {
 
 function setScreen(status) {
   gameState.status = status;
+  // Phase 23: restart overlay entrance animation on every transition
+  Object.values(dom.screens).forEach((el) => {
+    if (el) el.classList.remove("screen-transitioning");
+  });
 
   Object.entries(dom.screens).forEach(([key, el]) => {
     if (el) {
       el.classList.toggle("active", key === status);
+      if (key === status) {
+        el.classList.add("screen-transitioning");
+        void el.offsetWidth;
+        el.classList.remove("screen-transitioning");
+      }
     }
   });
 
