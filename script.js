@@ -3343,6 +3343,18 @@ function drawMountainLayer(ctx, color, parallax, baseY, amp, step) {
   ctx.lineTo(VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
   ctx.closePath();
   ctx.fill();
+  // Phase 07: premium ridgeline highlights
+  ctx.globalAlpha = 0.18;
+  ctx.strokeStyle = "#dbeafe";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let idx = firstIdx; idx <= lastIdx; idx++) {
+    const screenX = idx * step - offset;
+    const peakH = baseY - (Math.sin(idx * 2.17) * 0.5 + 0.5) * amp;
+    if (idx === firstIdx) ctx.moveTo(screenX + step * 0.5, peakH);
+    else ctx.lineTo(screenX + step * 0.5, peakH);
+  }
+  ctx.stroke();
   ctx.restore();
 }
 
