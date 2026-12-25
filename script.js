@@ -3203,6 +3203,13 @@ function getNightMix() {
 }
 
 function drawDayNightSky(ctx, nightMix) {
+  // Phase 05: layered horizon glow refresh
+  const horizon = ctx.createLinearGradient(0, 0, 0, VIRTUAL_HEIGHT * 0.58);
+  horizon.addColorStop(0, "rgba(56, 189, 248, 0.16)");
+  horizon.addColorStop(0.62, "rgba(45, 212, 191, 0.08)");
+  horizon.addColorStop(1, "rgba(249, 115, 22, 0)");
+  ctx.fillStyle = horizon;
+  ctx.fillRect(0, 0, VIRTUAL_WIDTH, VIRTUAL_HEIGHT * 0.58);
   if (nightMix <= 0.01) return;
   ctx.save();
   ctx.globalAlpha = nightMix * 0.42;
