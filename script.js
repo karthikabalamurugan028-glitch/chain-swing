@@ -4126,9 +4126,12 @@ function drawPlayerTrail(ctx) {
 }
 
 function drawParticlesAndPopups(ctx) {
+  // Phase 20: premium particle bloom
   for (const pt of gameState.particles) {
     ctx.save();
     ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+    ctx.shadowColor = pt.color;
+    ctx.shadowBlur = pt.shape === "spark" ? 8 : 4;
     if (pt.shape === "ring") {
       const progress = 1 - pt.life / pt.maxLife;
       ctx.strokeStyle = pt.color;
