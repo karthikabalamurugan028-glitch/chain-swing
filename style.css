@@ -11,6 +11,10 @@
   --mint: #2dd4bf;
   --sky: #38bdf8;
   --danger: #fb7185;
+  --phase-mint: #5eead4;
+  --phase-sky: #38bdf8;
+  --phase-sun: #facc15;
+  --phase-orange: #f97316;
   --shadow-lg: 0 24px 70px rgba(1, 8, 24, 0.58);
   --font-ui: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
 }
@@ -64,6 +68,7 @@ body {
   background:
     radial-gradient(ellipse at 50% 0%, rgba(56, 189, 248, 0.11), transparent 68%),
     linear-gradient(135deg, rgba(10, 25, 45, 0.96), rgba(7, 18, 35, 0.94));
+  border-top-color: color-mix(in srgb, var(--phase-mint) 38%, transparent);
   border: 1px solid rgba(186, 230, 253, 0.2);
   border-radius: 17px;
   backdrop-filter: blur(14px) saturate(1.25);

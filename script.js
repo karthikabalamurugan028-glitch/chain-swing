@@ -57,7 +57,7 @@ const ACHIEVEMENTS = {
   adventureChampion: { title: "Adventure Champion", description: "Complete all four levels." }
 };
 const CHARACTER_SKINS = [
-  { id: "explorer", name: "Trailblazer", unlockCoins: 0, suitStart: "#7dd3fc", suitEnd: "#2563eb", scarf: "#fb7185" },
+  { id: "explorer", name: "Trailblazer", unlockCoins: 0, suitStart: "#5eead4", suitEnd: "#0ea5e9", scarf: "#f97316", trim: "#facc15" },
   { id: "sunrise", name: "Sunrise", unlockCoins: 10, suitStart: "#fde68a", suitEnd: "#ea580c", scarf: "#fb7185" },
   { id: "glacier", name: "Glacier", unlockCoins: 25, suitStart: "#cffafe", suitEnd: "#0891b2", scarf: "#c084fc" },
   { id: "shadow", name: "Shadow", unlockCoins: 50, suitStart: "#c4b5fd", suitEnd: "#4c1d95", scarf: "#34d399" }
